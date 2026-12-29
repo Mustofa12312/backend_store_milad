@@ -49,9 +49,9 @@ class AdminSettingController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'store_name' => ['required', 'string', 'max:150'],
+            'store_name' => ['sometimes', 'required', 'string', 'max:150'],
             'store_tagline' => ['nullable', 'string', 'max:255'],
-            'store_whatsapp' => ['required', 'string', 'max:30'],
+            'store_whatsapp' => ['sometimes', 'required', 'string', 'max:30'],
             'store_email' => ['nullable', 'email', 'max:150'],
             'store_address' => ['nullable', 'string', 'max:500'],
             'pickup_location_info' => ['nullable', 'string', 'max:500'],
@@ -62,8 +62,6 @@ class AdminSettingController extends Controller
             'bank_accounts' => ['sometimes', 'required', 'string'],
             'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
             'po_terms' => ['nullable', 'string', 'max:1000'],
-            'store_name' => ['sometimes', 'required', 'string', 'max:150'],
-            'store_whatsapp' => ['sometimes', 'required', 'string', 'max:30'],
         ]);
 
         $groups = [

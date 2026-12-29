@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -127,5 +128,57 @@ class AdminMediaAndSettingsTest extends TestCase
     {
         $this->get('/panel/login')->assertOk();
         $this->get('/admin')->assertNotFound();
+    }
+
+    public function test_only_super_admin_can_toggle_order_tracking_and_it_blocks_public_tracking_when_off(): void
+    {
+        $category = Category::query()->create(['name' => 'Kitab', 'slug' => 'kitab-trk', 'is_active' => true]);
+        $product = Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Kitab Kuning',
+            'slug' => 'kitab-kuning',
+            'sku' => 'KTB-TRK-1',
+            'description' => 'Kitab resmi',
+            'price' => 100000,
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+
+        $checkout = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Ali', 'phone' => '081234567890'],
+            'fulfillment_method' => 'pickup',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        $orderNumber = $checkout->json('data.order_number');
+
+        $adminPesanan = User::factory()->create(['role' => UserRole::ADMIN_PESANAN, 'is_active' => true]);
+        $superAdmin = User::factory()->create(['role' => UserRole::SUPER_ADMIN, 'is_active' => true]);
+
+        // Non-super-admin cannot change settings
+        $this->actingAs($adminPesanan, 'sanctum')
+            ->patchJson('/api/v1/admin/settings', ['order_tracking_enabled' => false])
+            ->assertForbidden();
+
+        // Super admin disables order tracking
+        $this->actingAs($superAdmin, 'sanctum')
+            ->patchJson('/api/v1/admin/settings', ['order_tracking_enabled' => false])
+            ->assertOk();
+
+        $this->getJson('/api/v1/store-config')
+            ->assertOk()
+            ->assertJsonPath('data.order_tracking_enabled', false);
+
+        $this->getJson("/api/v1/orders/{$orderNumber}?phone=081234567890")
+            ->assertForbidden();
+
+        // Super admin re-enables order tracking
+        $this->actingAs($superAdmin, 'sanctum')
+            ->patchJson('/api/v1/admin/settings', ['order_tracking_enabled' => true])
+            ->assertOk();
+
+        $this->getJson("/api/v1/orders/{$orderNumber}?phone=081234567890")
+            ->assertOk()
+            ->assertJsonPath('data.order_number', $orderNumber);
     }
 }
