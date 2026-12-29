@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Widgets\LatestPurchaseOrdersWidget;
+use App\Filament\Widgets\LowStockProductsWidget;
 use App\Filament\Widgets\SalesChart;
 use App\Filament\Widgets\StoreStatsOverview;
 use Filament\Http\Middleware\Authenticate;
@@ -43,6 +45,8 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([
                 StoreStatsOverview::class,
                 SalesChart::class,
+                LatestPurchaseOrdersWidget::class,
+                LowStockProductsWidget::class,
                 AccountWidget::class,
             ])
             ->middleware([

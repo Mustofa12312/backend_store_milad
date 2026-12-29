@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders;
 use App\Enums\UserRole;
 use App\Filament\Resources\Orders\Pages\EditOrder;
 use App\Filament\Resources\Orders\Pages\ListOrders;
+use App\Filament\Resources\Orders\RelationManagers\StatusHistoriesRelationManager;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
 use App\Models\Order;
@@ -13,10 +14,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class OrderResource extends Resource
 {
     protected static ?string $model = Order::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjualan';
 
     protected static ?string $navigationLabel = 'Pesanan';
 
@@ -25,6 +29,15 @@ class OrderResource extends Resource
     protected static ?string $pluralModelLabel = 'Pesanan';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = Order::query()
+            ->whereIn('order_status', [\App\Enums\OrderStatus::PENDING_PAYMENT, \App\Enums\OrderStatus::WAITING_VERIFICATION])
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
 
     public static function canAccess(): bool
     {
@@ -48,6 +61,13 @@ class OrderResource extends Resource
     public static function table(Table $table): Table
     {
         return OrdersTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            StatusHistoriesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

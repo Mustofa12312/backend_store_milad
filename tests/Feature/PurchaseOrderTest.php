@@ -188,5 +188,46 @@ class PurchaseOrderTest extends TestCase
 
         // Printable PO PDF returns 200
         $this->get("/api/v1/admin/purchase-orders/{$poId}/pdf")->assertOk();
+
+        // Super Admin has full access to PO reports (JSON, Excel, PDF) & dashboard metrics
+        $superAdmin = $this->createUser(UserRole::SUPER_ADMIN);
+        Sanctum::actingAs($superAdmin);
+
+        $this->getJson('/api/v1/admin/dashboard')
+            ->assertOk()
+            ->assertJsonStructure(['data' => ['active_purchase_orders', 'unpaid_po_balance']]);
+
+        $this->getJson('/api/v1/admin/reports/purchase-orders')
+            ->assertOk()
+            ->assertJsonPath('data.total_po', 1)
+            ->assertJsonPath('data.total_remaining', 0);
+
+        $this->get('/api/v1/admin/reports/purchase-orders?format=xlsx')->assertOk();
+        $this->get('/api/v1/admin/reports/purchase-orders?format=pdf')->assertOk();
+    }
+
+    public function test_super_admin_filament_pages_render_cleanly(): void
+    {
+        $superAdmin = $this->createUser(UserRole::SUPER_ADMIN);
+        $this->actingAs($superAdmin);
+
+        foreach ([
+            '/admin',
+            '/admin/categories',
+            '/admin/products',
+            '/admin/orders',
+            '/admin/payments',
+            '/admin/coupons',
+            '/admin/inventory-transactions',
+            '/admin/suppliers',
+            '/admin/purchase-orders',
+            '/admin/purchase-orders/create',
+            '/admin/purchase-order-payments',
+            '/admin/reports',
+            '/admin/store-settings',
+            '/admin/users',
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
     }
 }

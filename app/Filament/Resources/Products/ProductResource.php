@@ -14,10 +14,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class ProductResource extends Resource
 {
     protected static ?string $model = Product::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Katalog & Stok';
 
     protected static ?string $navigationLabel = 'Produk';
 
@@ -26,6 +29,18 @@ class ProductResource extends Resource
     protected static ?string $pluralModelLabel = 'Produk';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $low = Product::query()->whereRaw('(stock - reserved_stock) <= min_stock_threshold')->count();
+
+        return $low > 0 ? (string) $low : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
 
     public static function canAccess(): bool
     {

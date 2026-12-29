@@ -7,6 +7,7 @@ use App\Enums\PurchaseOrderPaymentStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -55,6 +56,7 @@ class PurchaseOrderForm
                             ->dehydrated(false),
                         Textarea::make('notes')
                             ->label('Catatan Pengadaan')
+                            ->default(fn () => Setting::getValue('po_terms', ''))
                             ->rows(2)
                             ->columnSpanFull(),
                     ]),
@@ -73,7 +75,7 @@ class PurchaseOrderForm
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(100)
-                            ->default(50)
+                            ->default(fn () => (int) Setting::getValue('po_default_dp_percentage', 50))
                             ->suffix('%')
                             ->visible(fn (callable $get) => $get('payment_scheme') === PurchaseOrderPaymentScheme::DP->value),
                         TextInput::make('dp_amount')
@@ -156,12 +158,16 @@ class PurchaseOrderForm
                                     ->numeric()
                                     ->minValue(1)
                                     ->default(10)
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn ($state, callable $get, callable $set) => $set('subtotal', round((int) $state * (float) $get('unit_cost'), 2)))
                                     ->required(),
                                 TextInput::make('unit_cost')
                                     ->label('Harga Beli Satuan (Rp)')
                                     ->numeric()
                                     ->minValue(0)
                                     ->prefix('Rp')
+                                    ->live(onBlur: true)
+                                    ->afterStateUpdated(fn ($state, callable $get, callable $set) => $set('subtotal', round((int) $get('quantity_ordered') * (float) $state, 2)))
                                     ->required(),
                                 TextInput::make('quantity_received')
                                     ->label('Sudah Diterima')

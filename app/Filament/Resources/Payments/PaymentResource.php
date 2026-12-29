@@ -12,10 +12,13 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class PaymentResource extends Resource
 {
     protected static ?string $model = Payment::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penjualan';
 
     protected static ?string $navigationLabel = 'Verifikasi Pembayaran';
 
@@ -24,6 +27,20 @@ class PaymentResource extends Resource
     protected static ?string $pluralModelLabel = 'Verifikasi Pembayaran';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = Payment::query()
+            ->where('status', \App\Enums\PaymentStatus::WAITING_VERIFICATION)
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
 
     public static function canAccess(): bool
     {

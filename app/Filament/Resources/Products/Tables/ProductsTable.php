@@ -3,8 +3,13 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Enums\InventoryTransactionType;
+use App\Enums\PurchaseOrderPaymentScheme;
+use App\Enums\PurchaseOrderStatus;
 use App\Models\Product;
+use App\Models\Setting;
+use App\Models\Supplier;
 use App\Services\InventoryService;
+use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -106,6 +111,55 @@ class ProductsTable
                             auth()->user()
                         );
                         Notification::make()->title('Stok berhasil diperbarui')->success()->send();
+                    }),
+                Action::make('quick_po')
+                    ->label('Buat PO')
+                    ->color('info')
+                    ->form(fn (Product $record) => [
+                        Select::make('supplier_id')
+                            ->label('Supplier / Vendor')
+                            ->options(fn () => Supplier::query()->active()->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required(),
+                        TextInput::make('quantity_ordered')
+                            ->label('Qty Dipesan')
+                            ->numeric()
+                            ->minValue(1)
+                            ->default(50)
+                            ->required(),
+                        TextInput::make('unit_cost')
+                            ->label('Harga Beli Satuan (Rp)')
+                            ->numeric()
+                            ->default((float) $record->price)
+                            ->prefix('Rp')
+                            ->required(),
+                        Select::make('payment_scheme')
+                            ->label('Skema Pembayaran')
+                            ->options(PurchaseOrderPaymentScheme::options())
+                            ->default(PurchaseOrderPaymentScheme::DP->value)
+                            ->required(),
+                        TextInput::make('dp_percentage')
+                            ->label('Persentase DP (%)')
+                            ->numeric()
+                            ->default((int) Setting::getValue('po_default_dp_percentage', 50)),
+                    ])
+                    ->action(function (Product $record, array $data): void {
+                        $po = app(PurchaseOrderService::class)->create([
+                            'supplier_id' => $data['supplier_id'],
+                            'status' => PurchaseOrderStatus::DRAFT->value,
+                            'payment_scheme' => $data['payment_scheme'],
+                            'dp_percentage' => $data['dp_percentage'] ?? 50,
+                            'items' => [[
+                                'product_id' => $record->id,
+                                'quantity_ordered' => (int) $data['quantity_ordered'],
+                                'unit_cost' => (float) $data['unit_cost'],
+                            ]],
+                        ], auth()->user());
+
+                        Notification::make()
+                            ->title("PO {$po->po_number} berhasil dibuat")
+                            ->success()
+                            ->send();
                     }),
                 EditAction::make(),
             ])

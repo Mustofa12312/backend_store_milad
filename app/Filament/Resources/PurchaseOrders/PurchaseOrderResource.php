@@ -32,6 +32,15 @@ class PurchaseOrderResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
+    public static function getNavigationBadge(): ?string
+    {
+        $count = PurchaseOrder::query()
+            ->whereNotIn('status', [\App\Enums\PurchaseOrderStatus::RECEIVED, \App\Enums\PurchaseOrderStatus::CANCELLED])
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole([
