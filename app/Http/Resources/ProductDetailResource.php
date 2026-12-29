@@ -27,11 +27,12 @@ class ProductDetailResource extends JsonResource
             'sold_count' => $this->sold_count,
             'is_featured' => (bool) $this->is_featured,
             'is_preorder' => (bool) $this->is_preorder,
+            'preorder_mode' => $this->preorder_mode ?? 'always',
             'preorder_estimate' => $this->preorder_estimate,
             'preorder_quota' => $this->preorder_quota,
             'preorder_count' => (int) $this->preorder_count,
             'preorder_remaining' => $this->preorder_remaining,
-            'can_preorder' => $this->can_preorder && $this->available_stock <= 0,
+            'can_preorder' => $this->canPreorderFor(),
             'primary_image_url' => $this->primary_image_url,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'images' => $this->whenLoaded('images', fn () => $this->images->map(fn ($img) => [
@@ -48,7 +49,7 @@ class ProductDetailResource extends JsonResource
                 'price_adjustment' => (float) $variant->price_adjustment,
                 'effective_price' => max(0, $this->effective_price + (float) $variant->price_adjustment),
                 'available_stock' => $variant->available_stock,
-                'can_preorder' => $this->can_preorder && $variant->available_stock <= 0,
+                'can_preorder' => $this->canPreorderFor($variant),
             ])),
         ];
     }

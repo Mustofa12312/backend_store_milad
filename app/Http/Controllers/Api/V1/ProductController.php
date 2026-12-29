@@ -32,8 +32,18 @@ class ProductController extends Controller
             $query->whereHas('category', fn ($q) => $q->where('slug', $categorySlug));
         }
 
-        if ($request->boolean('preorder')) {
-            $query->where('is_preorder', true);
+        if ($request->boolean('preorder') || $request->query('availability') === 'preorder') {
+            $query->where('is_preorder', true)
+                ->where(function ($q) {
+                    $q->where('preorder_mode', 'always')
+                        ->orWhereRaw('(stock - reserved_stock) <= 0');
+                });
+        } elseif ($request->query('availability') === 'ready') {
+            $query->whereRaw('(stock - reserved_stock) > 0')
+                ->where(function ($q) {
+                    $q->where('is_preorder', false)
+                        ->orWhere('preorder_mode', 'when_out_of_stock');
+                });
         }
 
         if ($request->filled('min_price')) {

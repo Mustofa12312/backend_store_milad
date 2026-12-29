@@ -146,4 +146,18 @@ class PaymentAndAdminSecurityTest extends TestCase
         $this->get('/api/v1/admin/reports/sales?format=xlsx')->assertOk();
         $this->get('/api/v1/admin/reports/sales?format=pdf')->assertOk();
     }
+
+    public function test_upload_proof_rejects_overdue_unpaid_order(): void
+    {
+        Storage::fake('local');
+
+        [$order] = $this->createOrder();
+        $order->update(['expires_at' => now()->subMinute()]);
+
+        $file = UploadedFile::fake()->image('bukti-telat.jpg', 400, 400);
+        $this->postJson("/api/v1/orders/{$order->order_number}/payment-proof", [
+            'phone' => '081311223344',
+            'proof' => $file,
+        ])->assertStatus(422)->assertJsonValidationErrors(['order']);
+    }
 }

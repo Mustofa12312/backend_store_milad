@@ -64,6 +64,9 @@ class ProductsTable
                 IconColumn::make('is_featured')
                     ->label('Unggulan')
                     ->boolean(),
+                IconColumn::make('is_preorder')
+                    ->label('Pre-Order')
+                    ->boolean(),
                 IconColumn::make('is_active')
                     ->label('Aktif')
                     ->boolean(),
@@ -74,6 +77,7 @@ class ProductsTable
                     ->relationship('category', 'name'),
                 TernaryFilter::make('is_active')->label('Status Aktif'),
                 TernaryFilter::make('is_featured')->label('Produk Unggulan'),
+                TernaryFilter::make('is_preorder')->label('Pre-Order'),
                 Filter::make('low_stock')
                     ->label('Stok Hampir Habis')
                     ->query(fn ($query) => $query->whereRaw('(stock - reserved_stock) <= min_stock_threshold')),

@@ -47,6 +47,17 @@ class PaymentService
             ]);
         }
 
+        if (
+            $order->order_status === OrderStatus::PENDING_PAYMENT
+            && $order->payment_status === PaymentStatus::UNPAID
+            && $order->expires_at
+            && $order->expires_at->isPast()
+        ) {
+            throw ValidationException::withMessages([
+                'order' => ['Batas waktu pembayaran untuk pesanan ini telah berakhir. Silakan buat pesanan baru.'],
+            ]);
+        }
+
         $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
         $randomFilename = Str::uuid()->toString().'.'.$extension;
         $storedPath = $file->storeAs("payment-proofs/{$order->order_number}", $randomFilename, 'local');

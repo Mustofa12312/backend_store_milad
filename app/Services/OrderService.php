@@ -74,6 +74,7 @@ class OrderService
 
             $resolvedItems = [];
             $subtotal = 0.0;
+            $pendingPreorderQty = [];
 
             foreach ($mergedItems as $entry) {
                 $product = Product::query()
@@ -110,23 +111,23 @@ class OrderService
                 $qty = (int) $entry['quantity'];
                 $isPreorderItem = false;
 
-                if ($available < $qty) {
-                    if ($available <= 0 && $product->is_preorder) {
-                        if ($product->preorder_quota !== null) {
-                            $remaining = max(0, (int) $product->preorder_quota - (int) $product->preorder_count);
-                            if ($remaining < $qty) {
-                                throw ValidationException::withMessages([
-                                    'items' => ["Kuota Pre-Order untuk {$product->name} tidak mencukupi. Tersisa {$remaining}."],
-                                ]);
-                            }
+                if ($product->isPreorderActiveFor($variant)) {
+                    if ($product->preorder_quota !== null) {
+                        $alreadyPending = $pendingPreorderQty[$product->id] ?? 0;
+                        $remaining = max(0, (int) $product->preorder_quota - (int) $product->preorder_count - $alreadyPending);
+                        if ($remaining < $qty) {
+                            throw ValidationException::withMessages([
+                                'items' => ["Kuota Pre-Order untuk {$product->name} tidak mencukupi. Tersisa {$remaining}."],
+                            ]);
                         }
-                        $isPreorderItem = true;
-                    } else {
-                        $label = $variant ? "{$product->name} ({$variant->variant_value})" : $product->name;
-                        throw ValidationException::withMessages([
-                            'items' => ["Stok {$label} tidak mencukupi. Tersisa {$available}."],
-                        ]);
                     }
+                    $pendingPreorderQty[$product->id] = ($pendingPreorderQty[$product->id] ?? 0) + $qty;
+                    $isPreorderItem = true;
+                } elseif ($available < $qty) {
+                    $label = $variant ? "{$product->name} ({$variant->variant_value})" : $product->name;
+                    throw ValidationException::withMessages([
+                        'items' => ["Stok {$label} tidak mencukupi. Tersisa {$available}."],
+                    ]);
                 }
 
                 $unitPrice = $product->effective_price + ($variant ? (float) $variant->price_adjustment : 0.0);
@@ -259,6 +260,29 @@ class OrderService
     ): Order {
         return DB::transaction(function () use ($order, $newStatus, $description, $actor, $shippingMeta) {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (
+                in_array($lockedOrder->order_status, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true)
+                && ! in_array($newStatus, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => ['Pesanan yang sudah dibatalkan atau kedaluwarsa tidak dapat diaktifkan kembali karena stok/kuota telah dilepas.'],
+                ]);
+            }
+
+            if (
+                in_array($newStatus, [
+                    OrderStatus::PROCESSING,
+                    OrderStatus::READY_FOR_PICKUP,
+                    OrderStatus::SHIPPED,
+                    OrderStatus::COMPLETED,
+                ], true)
+                && $lockedOrder->payment_status !== PaymentStatus::PAID
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => ['Pembayaran pesanan belum berstatus Lunas. Verifikasi pembayaran terlebih dahulu sebelum memproses atau mengirim pesanan.'],
+                ]);
+            }
 
             if (in_array($newStatus, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true)) {
                 $this->inventoryService->releaseForOrder(

@@ -54,6 +54,11 @@ class OrdersTable
                     ->badge()
                     ->color(fn (?OrderStatus $state) => $state?->color() ?? 'gray')
                     ->formatStateUsing(fn (?OrderStatus $state) => $state?->label() ?? '-'),
+                TextColumn::make('is_preorder')
+                    ->label('Tipe')
+                    ->badge()
+                    ->color(fn (bool $state) => $state ? 'warning' : 'gray')
+                    ->formatStateUsing(fn (bool $state) => $state ? 'Pre-Order' : 'Ready'),
                 TextColumn::make('created_at')
                     ->label('Tanggal')
                     ->dateTime('d M Y H:i', config('app.display_timezone', 'Asia/Jakarta'))
@@ -69,6 +74,12 @@ class OrdersTable
                 SelectFilter::make('fulfillment_method')
                     ->label('Pengambilan')
                     ->options(FulfillmentMethod::options()),
+                SelectFilter::make('is_preorder')
+                    ->label('Tipe Pesanan')
+                    ->options([
+                        '1' => 'Pre-Order',
+                        '0' => 'Ready Stock',
+                    ]),
             ])
             ->recordActions([
                 Action::make('update_status')

@@ -28,22 +28,24 @@ class InventoryService
             $qty = (int) $item['quantity'];
 
             if (! empty($item['is_preorder'])) {
-                if (! $product->is_preorder) {
+                $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+                if (! $lockedProduct->is_preorder) {
                     throw ValidationException::withMessages([
-                        'items' => ["Produk {$product->name} tidak tersedia untuk Pre-Order."],
+                        'items' => ["Produk {$lockedProduct->name} tidak tersedia untuk Pre-Order."],
                     ]);
                 }
 
-                if ($product->preorder_quota !== null) {
-                    $remaining = max(0, (int) $product->preorder_quota - (int) $product->preorder_count);
+                if ($lockedProduct->preorder_quota !== null) {
+                    $remaining = max(0, (int) $lockedProduct->preorder_quota - (int) $lockedProduct->preorder_count);
                     if ($remaining < $qty) {
                         throw ValidationException::withMessages([
-                            'items' => ["Kuota Pre-Order untuk {$product->name} tidak mencukupi. Tersisa {$remaining}."],
+                            'items' => ["Kuota Pre-Order untuk {$lockedProduct->name} tidak mencukupi. Tersisa {$remaining}."],
                         ]);
                     }
                 }
 
-                $product->increment('preorder_count', $qty);
+                $lockedProduct->increment('preorder_count', $qty);
 
                 continue;
             }

@@ -91,11 +91,19 @@ class ProductForm
                     ]),
 
                 Section::make('Pengaturan Pre-Order (Opsional)')
-                    ->columns(3)
+                    ->columns(2)
                     ->schema([
                         Toggle::make('is_preorder')
-                            ->label('Aktifkan Pre-Order (saat stok habis)')
+                            ->label('Aktifkan Pre-Order')
                             ->default(false),
+                        Select::make('preorder_mode')
+                            ->label('Mode Pre-Order')
+                            ->options([
+                                'always' => 'Khusus Pre-Order (Tidak bisa beli langsung)',
+                                'when_out_of_stock' => 'Otomatis Pre-Order saat stok habis',
+                            ])
+                            ->default('always')
+                            ->required(),
                         TextInput::make('preorder_estimate')
                             ->label('Estimasi Siap / Kirim')
                             ->placeholder('Contoh: Estimasi siap 7-14 hari kerja')

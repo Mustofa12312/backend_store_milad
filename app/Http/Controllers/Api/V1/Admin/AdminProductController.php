@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\InventoryTransactionType;
 use App\Http\Controllers\Controller;
+use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminProductController extends Controller
 {
@@ -70,12 +72,13 @@ class AdminProductController extends Controller
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
             'is_preorder' => ['boolean'],
+            'preorder_mode' => ['nullable', Rule::in(['always', 'when_out_of_stock'])],
             'preorder_estimate' => ['nullable', 'string', 'max:150'],
             'preorder_quota' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
         ]);
 
-        $product = DB::transaction(function () use ($validated) {
+        $product = DB::transaction(function () use ($validated, $request) {
             $slug = ! empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']);
             if (Product::query()->where('slug', $slug)->exists()) {
                 $slug .= '-'.Str::lower(Str::random(4));
@@ -83,6 +86,18 @@ class AdminProductController extends Controller
             $validated['slug'] = $slug;
 
             $product = Product::query()->create($validated);
+
+            if ((int) $product->stock > 0) {
+                InventoryTransaction::query()->create([
+                    'product_id' => $product->id,
+                    'type' => InventoryTransactionType::IN,
+                    'quantity' => (int) $product->stock,
+                    'stock_before' => 0,
+                    'stock_after' => (int) $product->stock,
+                    'note' => 'Stok awal saat penambahan produk',
+                    'created_by' => $request->user()?->id,
+                ]);
+            }
 
             $imgPath = HeritageAssetGenerator::generateProductImage(
                 $product->slug,
@@ -123,10 +138,18 @@ class AdminProductController extends Controller
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
             'is_preorder' => ['boolean'],
+            'preorder_mode' => ['nullable', Rule::in(['always', 'when_out_of_stock'])],
             'preorder_estimate' => ['nullable', 'string', 'max:150'],
             'preorder_quota' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
         ]);
+
+        $targetPrice = (float) ($validated['price'] ?? $product->price);
+        if (array_key_exists('discount_price', $validated) && $validated['discount_price'] !== null && (float) $validated['discount_price'] >= $targetPrice) {
+            throw ValidationException::withMessages([
+                'discount_price' => ['Harga diskon harus lebih kecil dari harga normal.'],
+            ]);
+        }
 
         $product->update($validated);
 

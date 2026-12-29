@@ -21,7 +21,12 @@
         <div class="header">
             <div class="title">{{ $storeName }}</div>
             <div style="font-size: 10px; color: #4B5563;">Milad 2 Abad Pondok Pesantren Panyeppen</div>
-            <div class="order-no">{{ $order->order_number }}</div>
+            <div class="order-no">
+                {{ $order->order_number }}
+                @if($order->is_preorder)
+                    <span style="font-size: 11px; padding: 2px 6px; border: 1px solid #C5A15B; background: #F8F6EF; color: #123B2A; border-radius: 3px; vertical-align: middle;">PRE-ORDER</span>
+                @endif
+            </div>
         </div>
 
         <div class="section">

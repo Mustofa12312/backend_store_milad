@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PaymentService;
@@ -192,5 +193,79 @@ class PreOrderTest extends TestCase
         $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/admin/products/{$productId}", [
             'preorder_quota' => 80,
         ])->assertOk()->assertJsonPath('data.preorder_quota', 80);
+
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/admin/products/{$productId}", [
+            'discount_price' => 350000,
+        ])->assertStatus(422)->assertJsonValidationErrors(['discount_price']);
+    }
+
+    public function test_multivariant_preorder_enforces_shared_quota_and_status_guards(): void
+    {
+        $poProduct = $this->createPreorderProduct(stock: 0, quota: 5);
+        $varL = ProductVariant::query()->create([
+            'product_id' => $poProduct->id,
+            'variant_name' => 'Ukuran',
+            'variant_value' => 'L',
+            'sku' => 'PNY-PO-L-'.uniqid(),
+            'price_adjustment' => 0,
+            'stock' => 0,
+            'reserved_stock' => 0,
+            'is_active' => true,
+        ]);
+        $varXL = ProductVariant::query()->create([
+            'product_id' => $poProduct->id,
+            'variant_name' => 'Ukuran',
+            'variant_value' => 'XL',
+            'sku' => 'PNY-PO-XL-'.uniqid(),
+            'price_adjustment' => 5000,
+            'stock' => 0,
+            'reserved_stock' => 0,
+            'is_active' => true,
+        ]);
+
+        // Two variants of same product exceeding shared quota (3 + 3 > 5) must fail
+        $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Ahmad', 'phone' => '081234567890'],
+            'fulfillment_method' => 'pickup',
+            'items' => [
+                ['product_id' => $poProduct->id, 'variant_id' => $varL->id, 'quantity' => 3],
+                ['product_id' => $poProduct->id, 'variant_id' => $varXL->id, 'quantity' => 3],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors(['items']);
+
+        $this->assertSame(0, $poProduct->fresh()->preorder_count);
+
+        // Within shared quota (2 + 3 == 5) succeeds
+        $ok = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Ahmad', 'phone' => '081234567890'],
+            'fulfillment_method' => 'pickup',
+            'items' => [
+                ['product_id' => $poProduct->id, 'variant_id' => $varL->id, 'quantity' => 2],
+                ['product_id' => $poProduct->id, 'variant_id' => $varXL->id, 'quantity' => 3],
+            ],
+        ])->assertCreated();
+
+        $this->assertSame(5, $poProduct->fresh()->preorder_count);
+        $this->assertSame(0, $poProduct->fresh()->preorder_remaining);
+
+        // Admin cannot move unpaid order directly to PROCESSING or reactivate cancelled order
+        $admin = User::factory()->create(['role' => UserRole::ADMIN_PESANAN, 'is_active' => true]);
+        $order = Order::query()->where('order_number', $ok->json('data.order_number'))->firstOrFail();
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/orders/{$order->id}/status", ['status' => OrderStatus::PROCESSING->value])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/orders/{$order->id}/status", ['status' => OrderStatus::CANCELLED->value])
+            ->assertOk();
+
+        $this->assertSame(0, $poProduct->fresh()->preorder_count);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/orders/{$order->id}/status", ['status' => OrderStatus::PROCESSING->value])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
     }
 }

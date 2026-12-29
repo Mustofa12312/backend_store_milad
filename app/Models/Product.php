@@ -27,6 +27,7 @@ class Product extends Model
         'sold_count',
         'is_featured',
         'is_preorder',
+        'preorder_mode',
         'preorder_estimate',
         'preorder_quota',
         'preorder_count',
@@ -105,9 +106,24 @@ class Product extends Model
         return max(0, (int) $this->preorder_quota - (int) $this->preorder_count);
     }
 
-    public function getCanPreorderAttribute(): bool
+    public function isPreorderActiveFor(?ProductVariant $variant = null): bool
     {
         if (! $this->is_preorder || ! $this->is_active) {
+            return false;
+        }
+
+        if (($this->preorder_mode ?? 'always') === 'always') {
+            return true;
+        }
+
+        $available = $variant ? $variant->available_stock : $this->available_stock;
+
+        return $available <= 0;
+    }
+
+    public function canPreorderFor(?ProductVariant $variant = null): bool
+    {
+        if (! $this->isPreorderActiveFor($variant)) {
             return false;
         }
 
@@ -116,6 +132,11 @@ class Product extends Model
         }
 
         return (int) $this->preorder_count < (int) $this->preorder_quota;
+    }
+
+    public function getCanPreorderAttribute(): bool
+    {
+        return $this->canPreorderFor();
     }
 
     public function getEffectivePriceAttribute(): float
