@@ -1,3 +1,59 @@
 <x-filament-panels::page>
-    {{-- Page content --}}
+    <form wire:submit="save" class="space-y-6">
+        <x-filament::section heading="Identitas & Kontak Toko">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Nama Toko</label>
+                    <input type="text" wire:model="store_name" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" required />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Tagline</label>
+                    <input type="text" wire:model="store_tagline" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Nomor WhatsApp Admin (628...)</label>
+                    <input type="text" wire:model="store_whatsapp" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" required />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Email Toko</label>
+                    <input type="email" wire:model="store_email" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium mb-1">Alamat Pondok Pesantren</label>
+                    <textarea wire:model="store_address" rows="2" class="w-full rounded-lg border-gray-300 dark:bg-gray-800"></textarea>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium mb-1">Informasi Lokasi Pengambilan (Pickup)</label>
+                    <input type="text" wire:model="pickup_location_info" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+            </div>
+        </x-filament::section>
+
+        <x-filament::section heading="Pembayaran & Pengiriman">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Tarif Ongkir Flat (Rp)</label>
+                    <input type="number" wire:model="shipping_flat_rate" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Batas Waktu Pembayaran (Jam)</label>
+                    <input type="number" wire:model="payment_expiry_hours" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Nama Merchant QRIS</label>
+                    <input type="text" wire:model="qris_merchant_name" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div class="md:col-span-3">
+                    <label class="block text-sm font-medium mb-1">Daftar Rekening Bank (JSON)</label>
+                    <textarea wire:model="bank_accounts_json" rows="4" class="w-full font-mono text-xs rounded-lg border-gray-300 dark:bg-gray-800"></textarea>
+                </div>
+            </div>
+        </x-filament::section>
+
+        <div>
+            <x-filament::button type="submit" color="primary">
+                Simpan Pengaturan
+            </x-filament::button>
+        </div>
+    </form>
 </x-filament-panels::page>

@@ -14,34 +14,50 @@ class CouponForm
     public static function configure(Schema $schema): Schema
     {
         return $schema
+            ->columns(2)
             ->components([
                 TextInput::make('code')
-                    ->required(),
-                TextInput::make('description'),
+                    ->label('Kode Voucher')
+                    ->required()
+                    ->unique(ignoreRecord: true)
+                    ->dehydrateStateUsing(fn (string $state) => strtoupper(trim($state)))
+                    ->maxLength(50),
+                TextInput::make('description')
+                    ->label('Deskripsi Promo')
+                    ->maxLength(255),
                 Select::make('discount_type')
-                    ->options(DiscountType::class)
+                    ->label('Tipe Diskon')
+                    ->options(DiscountType::options())
                     ->required(),
                 TextInput::make('discount_value')
-                    ->required()
-                    ->numeric(),
-                TextInput::make('minimum_purchase')
-                    ->required()
+                    ->label('Nilai Diskon')
                     ->numeric()
-                    ->default(0),
+                    ->required(),
+                TextInput::make('minimum_purchase')
+                    ->label('Minimum Pembelian (Rp)')
+                    ->numeric()
+                    ->default(0)
+                    ->required(),
                 TextInput::make('maximum_discount')
+                    ->label('Maksimum Diskon (Rp)')
                     ->numeric(),
                 TextInput::make('usage_limit')
+                    ->label('Batas Penggunaan')
                     ->numeric(),
                 TextInput::make('used_count')
-                    ->required()
+                    ->label('Sudah Digunakan')
                     ->numeric()
-                    ->default(0),
+                    ->default(0)
+                    ->disabled(),
                 DateTimePicker::make('starts_at')
+                    ->label('Mulai Berlaku')
                     ->required(),
                 DateTimePicker::make('expires_at')
+                    ->label('Berakhir Pada')
                     ->required(),
                 Toggle::make('is_active')
-                    ->required(),
+                    ->label('Aktif')
+                    ->default(true),
             ]);
     }
 }

@@ -2,10 +2,8 @@
 
 namespace App\Filament\Resources\InventoryTransactions;
 
-use App\Filament\Resources\InventoryTransactions\Pages\CreateInventoryTransaction;
-use App\Filament\Resources\InventoryTransactions\Pages\EditInventoryTransaction;
+use App\Enums\UserRole;
 use App\Filament\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
-use App\Filament\Resources\InventoryTransactions\Schemas\InventoryTransactionForm;
 use App\Filament\Resources\InventoryTransactions\Tables\InventoryTransactionsTable;
 use App\Models\InventoryTransaction;
 use BackedEnum;
@@ -18,11 +16,27 @@ class InventoryTransactionResource extends Resource
 {
     protected static ?string $model = InventoryTransaction::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static ?string $navigationLabel = 'Riwayat Stok';
+
+    protected static ?string $modelLabel = 'Riwayat Stok';
+
+    protected static ?string $pluralModelLabel = 'Riwayat Stok';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBox;
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasRole([UserRole::SUPER_ADMIN, UserRole::ADMIN_PRODUK]) ?? false;
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
 
     public static function form(Schema $schema): Schema
     {
-        return InventoryTransactionForm::configure($schema);
+        return $schema;
     }
 
     public static function table(Table $table): Table
@@ -30,19 +44,10 @@ class InventoryTransactionResource extends Resource
         return InventoryTransactionsTable::configure($table);
     }
 
-    public static function getRelations(): array
-    {
-        return [
-            //
-        ];
-    }
-
     public static function getPages(): array
     {
         return [
             'index' => ListInventoryTransactions::route('/'),
-            'create' => CreateInventoryTransaction::route('/create'),
-            'edit' => EditInventoryTransaction::route('/{record}/edit'),
         ];
     }
 }

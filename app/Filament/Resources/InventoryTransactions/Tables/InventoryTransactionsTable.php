@@ -2,10 +2,9 @@
 
 namespace App\Filament\Resources\InventoryTransactions\Tables;
 
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
+use App\Enums\InventoryTransactionType;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 class InventoryTransactionsTable
@@ -13,48 +12,39 @@ class InventoryTransactionsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('product.name')
-                    ->searchable(),
-                TextColumn::make('product_variant_id')
-                    ->numeric()
+                TextColumn::make('created_at')
+                    ->label('Waktu')
+                    ->dateTime('d M Y H:i', config('app.display_timezone', 'Asia/Jakarta'))
                     ->sortable(),
-                TextColumn::make('order.id')
+                TextColumn::make('product.name')
+                    ->label('Produk')
                     ->searchable(),
                 TextColumn::make('type')
+                    ->label('Tipe')
                     ->badge()
-                    ->searchable(),
+                    ->color(fn (?InventoryTransactionType $state) => $state?->color() ?? 'gray')
+                    ->formatStateUsing(fn (?InventoryTransactionType $state) => $state?->label() ?? '-'),
                 TextColumn::make('quantity')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('stock_before')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('stock_after')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('created_by')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->label('Perubahan')
+                    ->numeric(),
+                TextColumn::make('stock_before')->label('Sebelum')->numeric(),
+                TextColumn::make('stock_after')->label('Sesudah')->numeric(),
+                TextColumn::make('order.order_number')
+                    ->label('Pesanan')
+                    ->placeholder('-'),
+                TextColumn::make('note')
+                    ->label('Catatan')
+                    ->wrap(),
+                TextColumn::make('creator.name')
+                    ->label('Oleh')
+                    ->placeholder('Sistem'),
             ])
             ->filters([
-                //
-            ])
-            ->recordActions([
-                EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
+                SelectFilter::make('type')
+                    ->label('Tipe')
+                    ->options(InventoryTransactionType::options()),
             ]);
     }
 }

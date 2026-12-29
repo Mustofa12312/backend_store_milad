@@ -2,9 +2,78 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\UserRole;
+use App\Models\Setting;
+use BackedEnum;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Cache;
 
 class StoreSettings extends Page
 {
+    protected static ?string $navigationLabel = 'Pengaturan Toko';
+
+    protected static ?string $title = 'Pengaturan Panyeppen Heritage Store';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
+
     protected string $view = 'filament.pages.store-settings';
+
+    public string $store_name = '';
+
+    public string $store_tagline = '';
+
+    public string $store_whatsapp = '';
+
+    public string $store_email = '';
+
+    public string $store_address = '';
+
+    public string $pickup_location_info = '';
+
+    public string $shipping_flat_rate = '25000';
+
+    public string $payment_expiry_hours = '24';
+
+    public string $qris_merchant_name = '';
+
+    public string $bank_accounts_json = '[]';
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->hasRole([UserRole::SUPER_ADMIN]) ?? false;
+    }
+
+    public function mount(): void
+    {
+        $this->store_name = (string) Setting::getValue('store_name', 'Panyeppen Heritage Store');
+        $this->store_tagline = (string) Setting::getValue('store_tagline', 'Celebrating Two Centuries of Heritage.');
+        $this->store_whatsapp = (string) Setting::getValue('store_whatsapp', '6281234567890');
+        $this->store_email = (string) Setting::getValue('store_email', 'store@panyeppen.com');
+        $this->store_address = (string) Setting::getValue('store_address', '');
+        $this->pickup_location_info = (string) Setting::getValue('pickup_location_info', '');
+        $this->shipping_flat_rate = (string) Setting::getValue('shipping_flat_rate', '25000');
+        $this->payment_expiry_hours = (string) Setting::getValue('payment_expiry_hours', '24');
+        $this->qris_merchant_name = (string) Setting::getValue('qris_merchant_name', '');
+        $this->bank_accounts_json = (string) Setting::getValue('bank_accounts', '[]');
+    }
+
+    public function save(): void
+    {
+        Setting::setValue('store_name', $this->store_name, 'general');
+        Setting::setValue('store_tagline', $this->store_tagline, 'general');
+        Setting::setValue('store_whatsapp', $this->store_whatsapp, 'general');
+        Setting::setValue('store_email', $this->store_email, 'general');
+        Setting::setValue('store_address', $this->store_address, 'general');
+        Setting::setValue('pickup_location_info', $this->pickup_location_info, 'fulfillment');
+        Setting::setValue('shipping_flat_rate', $this->shipping_flat_rate, 'fulfillment');
+        Setting::setValue('payment_expiry_hours', $this->payment_expiry_hours, 'payment');
+        Setting::setValue('qris_merchant_name', $this->qris_merchant_name, 'payment');
+        Setting::setValue('bank_accounts', $this->bank_accounts_json, 'payment');
+
+        Cache::forget('public_store_config');
+
+        Notification::make()->title('Pengaturan toko berhasil disimpan')->success()->send();
+    }
 }

@@ -5,11 +5,11 @@ namespace App\Filament\Resources\Orders\Schemas;
 use App\Enums\FulfillmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
-use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class OrderForm
@@ -18,56 +18,60 @@ class OrderForm
     {
         return $schema
             ->components([
-                TextInput::make('order_number')
-                    ->required(),
-                Select::make('coupon_id')
-                    ->relationship('coupon', 'id'),
-                TextInput::make('coupon_code'),
-                TextInput::make('customer_name')
-                    ->required(),
-                TextInput::make('customer_phone')
-                    ->tel()
-                    ->required(),
-                TextInput::make('customer_email')
-                    ->email(),
-                Select::make('fulfillment_method')
-                    ->options(FulfillmentMethod::class)
-                    ->required(),
-                Textarea::make('shipping_address')
-                    ->columnSpanFull(),
-                TextInput::make('subtotal')
-                    ->required()
-                    ->numeric(),
-                TextInput::make('discount_total')
-                    ->required()
-                    ->numeric()
-                    ->default(0),
-                TextInput::make('shipping_cost')
-                    ->required()
-                    ->numeric()
-                    ->default(0)
-                    ->prefix('$'),
-                TextInput::make('grand_total')
-                    ->required()
-                    ->numeric(),
-                Select::make('order_status')
-                    ->options(OrderStatus::class)
-                    ->default('PENDING_PAYMENT')
-                    ->required(),
-                Select::make('payment_status')
-                    ->options(PaymentStatus::class)
-                    ->default('UNPAID')
-                    ->required(),
-                Textarea::make('notes')
-                    ->columnSpanFull(),
-                TextInput::make('tracking_number'),
-                TextInput::make('shipping_courier'),
-                TextInput::make('idempotency_key'),
-                Toggle::make('stock_deducted')
-                    ->required(),
-                Toggle::make('stock_released')
-                    ->required(),
-                DateTimePicker::make('expires_at'),
+                Section::make('Informasi Pesanan')
+                    ->columns(3)
+                    ->schema([
+                        TextInput::make('order_number')->label('No. Pesanan')->disabled(),
+                        Select::make('order_status')
+                            ->label('Status Pesanan')
+                            ->options(OrderStatus::options())
+                            ->required(),
+                        Select::make('payment_status')
+                            ->label('Status Pembayaran')
+                            ->options(PaymentStatus::options())
+                            ->disabled(),
+                        TextInput::make('customer_name')->label('Nama Pembeli')->disabled(),
+                        TextInput::make('customer_phone')->label('WhatsApp')->disabled(),
+                        TextInput::make('customer_email')->label('Email')->disabled(),
+                        Select::make('fulfillment_method')
+                            ->label('Metode Pengambilan')
+                            ->options(FulfillmentMethod::options())
+                            ->disabled(),
+                        TextInput::make('shipping_courier')->label('Ekspedisi'),
+                        TextInput::make('tracking_number')->label('Nomor Resi'),
+                        Textarea::make('shipping_address')
+                            ->label('Alamat Pengiriman')
+                            ->disabled()
+                            ->columnSpanFull(),
+                        Textarea::make('notes')
+                            ->label('Catatan Pembeli')
+                            ->disabled()
+                            ->columnSpanFull(),
+                    ]),
+
+                Section::make('Ringkasan Tagihan')
+                    ->columns(4)
+                    ->schema([
+                        TextInput::make('subtotal')->prefix('Rp')->disabled(),
+                        TextInput::make('discount_total')->label('Diskon')->prefix('Rp')->disabled(),
+                        TextInput::make('shipping_cost')->label('Ongkir')->prefix('Rp')->disabled(),
+                        TextInput::make('grand_total')->label('Total Tagihan')->prefix('Rp')->disabled(),
+                    ]),
+
+                Section::make('Item Pesanan')
+                    ->schema([
+                        Repeater::make('items')
+                            ->relationship()
+                            ->addable(false)
+                            ->deletable(false)
+                            ->columns(4)
+                            ->schema([
+                                TextInput::make('product_name')->label('Produk')->disabled(),
+                                TextInput::make('sku')->label('SKU')->disabled(),
+                                TextInput::make('quantity')->label('Qty')->disabled(),
+                                TextInput::make('subtotal')->label('Subtotal')->prefix('Rp')->disabled(),
+                            ]),
+                    ]),
             ]);
     }
 }

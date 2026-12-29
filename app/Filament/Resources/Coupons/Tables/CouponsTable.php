@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Coupons\Tables;
 
+use App\Enums\DiscountType;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -15,47 +16,17 @@ class CouponsTable
     {
         return $table
             ->columns([
-                TextColumn::make('code')
-                    ->searchable(),
-                TextColumn::make('description')
-                    ->searchable(),
+                TextColumn::make('code')->label('Kode')->searchable()->copyable(),
                 TextColumn::make('discount_type')
-                    ->badge()
-                    ->searchable(),
-                TextColumn::make('discount_value')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('minimum_purchase')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('maximum_discount')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('usage_limit')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('used_count')
-                    ->numeric()
-                    ->sortable(),
-                TextColumn::make('starts_at')
-                    ->dateTime()
-                    ->sortable(),
+                    ->label('Tipe')
+                    ->formatStateUsing(fn (?DiscountType $state) => $state?->label() ?? '-'),
+                TextColumn::make('discount_value')->label('Nilai')->numeric(),
+                TextColumn::make('used_count')->label('Terpakai')->numeric(),
+                TextColumn::make('usage_limit')->label('Kuota')->placeholder('Tak Terbatas'),
                 TextColumn::make('expires_at')
-                    ->dateTime()
-                    ->sortable(),
-                IconColumn::make('is_active')
-                    ->boolean(),
-                TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('updated_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-            ])
-            ->filters([
-                //
+                    ->label('Berakhir')
+                    ->dateTime('d M Y H:i', config('app.display_timezone', 'Asia/Jakarta')),
+                IconColumn::make('is_active')->label('Aktif')->boolean(),
             ])
             ->recordActions([
                 EditAction::make(),
