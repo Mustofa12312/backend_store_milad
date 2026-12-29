@@ -1,12 +1,18 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\AdminCategoryController;
+use App\Http\Controllers\Api\V1\Admin\AdminCouponController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminInventoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
+use App\Http\Controllers\Api\V1\Admin\AdminProductController;
 use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminReportController;
+use App\Http\Controllers\Api\V1\Admin\AdminSettingController;
 use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
+use App\Http\Controllers\Api\V1\Admin\AdminUserController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CouponController;
@@ -51,27 +57,41 @@ Route::prefix('v1')->group(function () {
     // Protected Admin API
     Route::prefix('admin')->middleware(['auth:sanctum', 'role:super_admin,admin_produk,admin_pesanan,admin_keuangan'])->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout']);
+        Route::get('/me', [AdminAuthController::class, 'me']);
         Route::get('/dashboard', [AdminDashboardController::class, 'index']);
 
+        // Orders
         Route::middleware('role:super_admin,admin_pesanan,admin_keuangan')->group(function () {
             Route::get('/orders', [AdminOrderController::class, 'index']);
             Route::get('/orders/{id}', [AdminOrderController::class, 'show']);
+            Route::get('/orders/{id}/invoice', [AdminOrderController::class, 'invoice']);
+            Route::get('/orders/{id}/label', [AdminOrderController::class, 'label']);
         });
 
         Route::middleware('role:super_admin,admin_pesanan')->group(function () {
             Route::patch('/orders/{id}/status', [AdminOrderController::class, 'updateStatus']);
         });
 
+        // Payments & Financial Reports
         Route::middleware('role:super_admin,admin_keuangan')->group(function () {
+            Route::get('/payments', [AdminPaymentController::class, 'index']);
             Route::post('/payments/{id}/verify', [AdminPaymentController::class, 'verify']);
             Route::post('/payments/{id}/reject', [AdminPaymentController::class, 'reject']);
             Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'viewProof']);
             Route::get('/reports/sales', [AdminReportController::class, 'sales']);
             Route::get('/reports/purchase-orders', [AdminReportController::class, 'purchaseOrders']);
+            Route::get('/coupons', [AdminCouponController::class, 'index']);
+            Route::post('/coupons', [AdminCouponController::class, 'store']);
+            Route::patch('/coupons/{id}', [AdminCouponController::class, 'update']);
+            Route::delete('/coupons/{id}', [AdminCouponController::class, 'destroy']);
         });
 
+        // Catalog, Inventory & Suppliers / PO
         Route::middleware('role:super_admin,admin_produk,admin_keuangan')->group(function () {
             Route::get('/reports/inventory', [AdminReportController::class, 'inventory']);
+            Route::get('/categories', [AdminCategoryController::class, 'index']);
+            Route::get('/products', [AdminProductController::class, 'index']);
+            Route::get('/inventory-transactions', [AdminInventoryController::class, 'index']);
             Route::get('/suppliers', [AdminSupplierController::class, 'index']);
             Route::get('/purchase-orders', [AdminPurchaseOrderController::class, 'index']);
             Route::get('/purchase-orders/{id}', [AdminPurchaseOrderController::class, 'show']);
@@ -79,6 +99,12 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::middleware('role:super_admin,admin_produk')->group(function () {
+            Route::post('/categories', [AdminCategoryController::class, 'store']);
+            Route::patch('/categories/{id}', [AdminCategoryController::class, 'update']);
+            Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy']);
+            Route::post('/products', [AdminProductController::class, 'store']);
+            Route::patch('/products/{id}', [AdminProductController::class, 'update']);
+            Route::post('/products/{id}/adjust-stock', [AdminProductController::class, 'adjustStock']);
             Route::post('/suppliers', [AdminSupplierController::class, 'store']);
             Route::patch('/suppliers/{id}', [AdminSupplierController::class, 'update']);
             Route::post('/purchase-orders', [AdminPurchaseOrderController::class, 'store']);
@@ -91,6 +117,15 @@ Route::prefix('v1')->group(function () {
             Route::post('/purchase-orders/{id}/approve', [AdminPurchaseOrderController::class, 'approve']);
             Route::post('/purchase-orders/{id}/payments', [AdminPurchaseOrderController::class, 'recordPayment']);
             Route::get('/purchase-order-payments/{paymentId}/proof', [AdminPurchaseOrderController::class, 'viewPaymentProof']);
+        });
+
+        // Super Admin Only (Settings & User Management)
+        Route::middleware('role:super_admin')->group(function () {
+            Route::get('/settings', [AdminSettingController::class, 'index']);
+            Route::patch('/settings', [AdminSettingController::class, 'update']);
+            Route::get('/users', [AdminUserController::class, 'index']);
+            Route::post('/users', [AdminUserController::class, 'store']);
+            Route::patch('/users/{id}', [AdminUserController::class, 'update']);
         });
     });
 });
