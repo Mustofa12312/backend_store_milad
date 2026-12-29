@@ -91,8 +91,8 @@ class AdminSettingController extends Controller
             'qris_image' => [
                 'required',
                 'file',
-                'mimes:jpg,jpeg,png,webp,svg',
-                'mimetypes:image/jpeg,image/png,image/webp,image/svg+xml',
+                'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
                 'max:5120',
             ],
         ]);

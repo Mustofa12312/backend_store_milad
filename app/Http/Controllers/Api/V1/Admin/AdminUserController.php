@@ -75,6 +75,14 @@ class AdminUserController extends Controller
 
         $user->update($validated);
 
+        if (
+            (array_key_exists('is_active', $validated) && ! $validated['is_active'])
+            || array_key_exists('role', $validated)
+            || ! empty($validated['password'])
+        ) {
+            $user->tokens()->delete();
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Data admin berhasil diperbarui.',
