@@ -30,6 +30,8 @@ class Order extends Model
         'grand_total',
         'order_status',
         'payment_status',
+        'is_preorder',
+        'preorder_estimate',
         'notes',
         'tracking_number',
         'shipping_courier',
@@ -51,6 +53,7 @@ class Order extends Model
             'grand_total' => 'decimal:2',
             'stock_deducted' => 'boolean',
             'stock_released' => 'boolean',
+            'is_preorder' => 'boolean',
             'expires_at' => 'datetime',
         ];
     }

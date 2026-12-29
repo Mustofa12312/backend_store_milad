@@ -106,17 +106,42 @@ class OrderService
                     ]);
                 }
 
+                $available = $variant ? $variant->available_stock : $product->available_stock;
+                $qty = (int) $entry['quantity'];
+                $isPreorderItem = false;
+
+                if ($available < $qty) {
+                    if ($available <= 0 && $product->is_preorder) {
+                        if ($product->preorder_quota !== null) {
+                            $remaining = max(0, (int) $product->preorder_quota - (int) $product->preorder_count);
+                            if ($remaining < $qty) {
+                                throw ValidationException::withMessages([
+                                    'items' => ["Kuota Pre-Order untuk {$product->name} tidak mencukupi. Tersisa {$remaining}."],
+                                ]);
+                            }
+                        }
+                        $isPreorderItem = true;
+                    } else {
+                        $label = $variant ? "{$product->name} ({$variant->variant_value})" : $product->name;
+                        throw ValidationException::withMessages([
+                            'items' => ["Stok {$label} tidak mencukupi. Tersisa {$available}."],
+                        ]);
+                    }
+                }
+
                 $unitPrice = $product->effective_price + ($variant ? (float) $variant->price_adjustment : 0.0);
                 $unitPrice = max(0.0, round($unitPrice, 2));
-                $lineSubtotal = round($unitPrice * $entry['quantity'], 2);
+                $lineSubtotal = round($unitPrice * $qty, 2);
                 $subtotal += $lineSubtotal;
 
                 $resolvedItems[] = [
                     'product' => $product,
                     'variant' => $variant,
-                    'quantity' => $entry['quantity'],
+                    'quantity' => $qty,
                     'unit_price' => $unitPrice,
                     'line_subtotal' => $lineSubtotal,
+                    'is_preorder' => $isPreorderItem,
+                    'preorder_estimate' => $isPreorderItem ? $product->preorder_estimate : null,
                 ];
             }
 
@@ -136,6 +161,14 @@ class OrderService
             $expiryHours = max(1, (int) Setting::getValue('payment_expiry_hours', 24));
             $normalizedPhone = PhoneNormalizer::normalize($data['customer']['phone']);
 
+            $hasPreorder = collect($resolvedItems)->contains('is_preorder', true);
+            $preorderEstimate = collect($resolvedItems)
+                ->where('is_preorder', true)
+                ->pluck('preorder_estimate')
+                ->filter()
+                ->unique()
+                ->implode(' / ') ?: null;
+
             $order = Order::query()->create([
                 'order_number' => $this->generateUniqueOrderNumber(),
                 'coupon_id' => $coupon?->id,
@@ -151,6 +184,8 @@ class OrderService
                 'grand_total' => $grandTotal,
                 'order_status' => OrderStatus::PENDING_PAYMENT,
                 'payment_status' => PaymentStatus::UNPAID,
+                'is_preorder' => $hasPreorder,
+                'preorder_estimate' => $preorderEstimate,
                 'notes' => ! empty($data['notes']) ? trim($data['notes']) : null,
                 'idempotency_key' => $idempotencyKey,
                 'expires_at' => now()->addHours($expiryHours),
@@ -172,6 +207,8 @@ class OrderService
                     'price' => $resolved['unit_price'],
                     'quantity' => $resolved['quantity'],
                     'subtotal' => $resolved['line_subtotal'],
+                    'is_preorder' => (bool) ($resolved['is_preorder'] ?? false),
+                    'preorder_estimate' => $resolved['preorder_estimate'] ?? null,
                 ]);
             }
 
@@ -204,7 +241,9 @@ class OrderService
             OrderStatusHistory::query()->create([
                 'order_id' => $order->id,
                 'status' => OrderStatus::PENDING_PAYMENT,
-                'description' => 'Pesanan berhasil dibuat. Menunggu pembayaran dari pembeli.',
+                'description' => $hasPreorder
+                    ? 'Pesanan Pre-Order berhasil dibuat. Menunggu pembayaran dari pembeli.'
+                    : 'Pesanan berhasil dibuat. Menunggu pembayaran dari pembeli.',
             ]);
 
             return $order->load(['items', 'payment', 'statusHistories']);

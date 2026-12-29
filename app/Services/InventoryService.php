@@ -16,7 +16,7 @@ class InventoryService
     /**
      * Reserve stock for checkout items inside an active DB transaction.
      *
-     * @param  array<int, array{product: Product, variant: ?ProductVariant, quantity: int}>  $resolvedItems
+     * @param  array<int, array{product: Product, variant: ?ProductVariant, quantity: int, is_preorder?: bool}>  $resolvedItems
      */
     public function reserveForOrder(Order $order, array $resolvedItems): void
     {
@@ -26,6 +26,27 @@ class InventoryService
             /** @var ?ProductVariant $variant */
             $variant = $item['variant'];
             $qty = (int) $item['quantity'];
+
+            if (! empty($item['is_preorder'])) {
+                if (! $product->is_preorder) {
+                    throw ValidationException::withMessages([
+                        'items' => ["Produk {$product->name} tidak tersedia untuk Pre-Order."],
+                    ]);
+                }
+
+                if ($product->preorder_quota !== null) {
+                    $remaining = max(0, (int) $product->preorder_quota - (int) $product->preorder_count);
+                    if ($remaining < $qty) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Kuota Pre-Order untuk {$product->name} tidak mencukupi. Tersisa {$remaining}."],
+                        ]);
+                    }
+                }
+
+                $product->increment('preorder_count', $qty);
+
+                continue;
+            }
 
             if ($variant) {
                 $available = $variant->stock - $variant->reserved_stock;
@@ -95,6 +116,13 @@ class InventoryService
             }
 
             $qty = (int) $item->quantity;
+
+            if ($item->is_preorder) {
+                $product->sold_count += $qty;
+                $product->save();
+
+                continue;
+            }
 
             if ($item->product_variant_id) {
                 $variant = ProductVariant::query()->whereKey($item->product_variant_id)->lockForUpdate()->first();
@@ -170,6 +198,16 @@ class InventoryService
             }
 
             $qty = (int) $item->quantity;
+
+            if ($item->is_preorder) {
+                $product->preorder_count = max(0, (int) $product->preorder_count - $qty);
+                if ($order->stock_deducted) {
+                    $product->sold_count = max(0, (int) $product->sold_count - $qty);
+                }
+                $product->save();
+
+                continue;
+            }
 
             if ($order->stock_deducted) {
                 if ($item->product_variant_id) {

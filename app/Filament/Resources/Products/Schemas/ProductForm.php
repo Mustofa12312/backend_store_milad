@@ -90,6 +90,22 @@ class ProductForm
                             ->default(true),
                     ]),
 
+                Section::make('Pengaturan Pre-Order (Opsional)')
+                    ->columns(3)
+                    ->schema([
+                        Toggle::make('is_preorder')
+                            ->label('Aktifkan Pre-Order (saat stok habis)')
+                            ->default(false),
+                        TextInput::make('preorder_estimate')
+                            ->label('Estimasi Siap / Kirim')
+                            ->placeholder('Contoh: Estimasi siap 7-14 hari kerja')
+                            ->maxLength(150),
+                        TextInput::make('preorder_quota')
+                            ->label('Kuota Pre-Order (kosongkan = tanpa batas)')
+                            ->numeric()
+                            ->minValue(1),
+                    ]),
+
                 Section::make('Galeri Foto Produk')
                     ->schema([
                         Repeater::make('images')

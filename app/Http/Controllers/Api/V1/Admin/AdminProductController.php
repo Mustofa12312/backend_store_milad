@@ -42,6 +42,8 @@ class AdminProductController extends Controller
             'success' => true,
             'data' => collect($products->items())->map(fn (Product $p) => array_merge($p->toArray(), [
                 'available_stock' => $p->available_stock,
+                'preorder_remaining' => $p->preorder_remaining,
+                'can_preorder' => $p->can_preorder,
                 'primary_image_url' => $p->primary_image_url,
             ])),
             'meta' => [
@@ -67,6 +69,9 @@ class AdminProductController extends Controller
             'min_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
+            'is_preorder' => ['boolean'],
+            'preorder_estimate' => ['nullable', 'string', 'max:150'],
+            'preorder_quota' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
         ]);
 
@@ -117,6 +122,9 @@ class AdminProductController extends Controller
             'min_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
+            'is_preorder' => ['boolean'],
+            'preorder_estimate' => ['nullable', 'string', 'max:150'],
+            'preorder_quota' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
         ]);
 

@@ -22,6 +22,10 @@ class AdminOrderController extends Controller
             $query->where('order_status', $status);
         }
 
+        if ($request->filled('is_preorder')) {
+            $query->where('is_preorder', $request->boolean('is_preorder'));
+        }
+
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('order_number', 'like', "%{$search}%")

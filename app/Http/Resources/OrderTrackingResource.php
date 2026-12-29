@@ -26,6 +26,8 @@ class OrderTrackingResource extends JsonResource
             'order_status_label' => $this->order_status?->label(),
             'payment_status' => $this->payment_status?->value,
             'payment_status_label' => $this->payment_status?->label(),
+            'is_preorder' => (bool) $this->is_preorder,
+            'preorder_estimate' => $this->preorder_estimate,
             'shipping_courier' => $this->shipping_courier,
             'tracking_number' => $this->tracking_number,
             'expires_at' => $this->expires_at?->timezone($tz)->toIso8601String(),
@@ -49,6 +51,8 @@ class OrderTrackingResource extends JsonResource
                 'price' => (float) $item->price,
                 'quantity' => $item->quantity,
                 'subtotal' => (float) $item->subtotal,
+                'is_preorder' => (bool) $item->is_preorder,
+                'preorder_estimate' => $item->preorder_estimate,
             ])),
             'status_histories' => $this->whenLoaded('statusHistories', fn () => $this->statusHistories->map(fn ($history) => [
                 'status' => $history->status?->value ?? $history->status,

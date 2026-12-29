@@ -23,6 +23,8 @@ class CheckoutController extends Controller
                 'grand_total' => (float) $order->grand_total,
                 'payment_status' => $order->payment_status->value,
                 'order_status' => $order->order_status->value,
+                'is_preorder' => (bool) $order->is_preorder,
+                'preorder_estimate' => $order->preorder_estimate,
                 'order' => new OrderTrackingResource($order),
             ],
         ], 201);

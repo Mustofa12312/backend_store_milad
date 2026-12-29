@@ -20,6 +20,8 @@ class OrderItem extends Model
         'price',
         'quantity',
         'subtotal',
+        'is_preorder',
+        'preorder_estimate',
     ];
 
     protected function casts(): array
@@ -29,6 +31,7 @@ class OrderItem extends Model
             'price' => 'decimal:2',
             'quantity' => 'integer',
             'subtotal' => 'decimal:2',
+            'is_preorder' => 'boolean',
         ];
     }
 

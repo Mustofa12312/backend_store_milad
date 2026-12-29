@@ -32,6 +32,9 @@
                 </td>
                 <td class="text-right">
                     <div style="font-size: 18px; font-weight: bold; color: #123B2A;">INVOICE RESMI</div>
+                    @if($order->is_preorder)
+                        <div style="margin-top: 3px;"><span class="badge">PRE-ORDER</span></div>
+                    @endif
                     <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">{{ $order->order_number }}</div>
                     <div style="font-size: 10px; color: #6B7280; margin-top: 2px;">{{ $order->created_at?->timezone($tz)->format('d M Y, H:i') }} WIB</div>
                 </td>
@@ -77,12 +80,18 @@
                 <tr>
                     <td>
                         <strong>{{ $item->product_name }}</strong>
+                        @if($item->is_preorder)
+                            <span class="badge" style="padding: 1px 6px; font-size: 9px; margin-left: 4px;">PRE-ORDER</span>
+                        @endif
                         @if($item->variant_snapshot)
                             <div style="font-size: 10px; color: #6B7280;">
                                 @foreach($item->variant_snapshot as $k => $v)
                                     {{ $k }}: {{ $v }}
                                 @endforeach
                             </div>
+                        @endif
+                        @if($item->is_preorder && $item->preorder_estimate)
+                            <div style="font-size: 10px; color: #92400E;">Estimasi siap: {{ $item->preorder_estimate }}</div>
                         @endif
                     </td>
                     <td>{{ $item->sku }}</td>

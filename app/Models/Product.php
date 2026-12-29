@@ -26,6 +26,10 @@ class Product extends Model
         'weight',
         'sold_count',
         'is_featured',
+        'is_preorder',
+        'preorder_estimate',
+        'preorder_quota',
+        'preorder_count',
         'is_active',
     ];
 
@@ -40,6 +44,9 @@ class Product extends Model
             'weight' => 'integer',
             'sold_count' => 'integer',
             'is_featured' => 'boolean',
+            'is_preorder' => 'boolean',
+            'preorder_quota' => 'integer',
+            'preorder_count' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -87,6 +94,28 @@ class Product extends Model
     public function getAvailableStockAttribute(): int
     {
         return max(0, (int) $this->stock - (int) $this->reserved_stock);
+    }
+
+    public function getPreorderRemainingAttribute(): ?int
+    {
+        if ($this->preorder_quota === null) {
+            return null;
+        }
+
+        return max(0, (int) $this->preorder_quota - (int) $this->preorder_count);
+    }
+
+    public function getCanPreorderAttribute(): bool
+    {
+        if (! $this->is_preorder || ! $this->is_active) {
+            return false;
+        }
+
+        if ($this->preorder_quota === null) {
+            return true;
+        }
+
+        return (int) $this->preorder_count < (int) $this->preorder_quota;
     }
 
     public function getEffectivePriceAttribute(): float

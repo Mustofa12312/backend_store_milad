@@ -1,0 +1,196 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\UserRole;
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\OrderService;
+use App\Services\PaymentService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PreOrderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createCategory(): Category
+    {
+        return Category::query()->create([
+            'name' => 'Busana Heritage',
+            'slug' => 'busana-'.uniqid(),
+            'is_active' => true,
+        ]);
+    }
+
+    private function createPreorderProduct(int $stock = 0, ?int $quota = 5): Product
+    {
+        $category = $this->createCategory();
+
+        return Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Kaos Heritage Batch 2',
+            'slug' => 'kaos-batch-2-'.uniqid(),
+            'sku' => 'PNY-PO-'.uniqid(),
+            'description' => 'Produk edisi pre-order batch 2',
+            'price' => 150000,
+            'stock' => $stock,
+            'reserved_stock' => 0,
+            'is_preorder' => true,
+            'preorder_estimate' => 'Estimasi siap 14 hari kerja',
+            'preorder_quota' => $quota,
+            'preorder_count' => 0,
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_preorder_catalog_and_guest_checkout_tracks_quota_without_negative_stock(): void
+    {
+        $poProduct = $this->createPreorderProduct(stock: 0, quota: 5);
+        $readyProduct = Product::query()->create([
+            'category_id' => $poProduct->category_id,
+            'name' => 'Pin Ready Stock',
+            'slug' => 'pin-ready-'.uniqid(),
+            'sku' => 'PNY-RDY-'.uniqid(),
+            'description' => 'Ready stock item',
+            'price' => 50000,
+            'stock' => 10,
+            'reserved_stock' => 0,
+            'is_preorder' => false,
+            'is_active' => true,
+        ]);
+
+        $this->getJson('/api/v1/products?preorder=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $poProduct->id)
+            ->assertJsonPath('data.0.can_preorder', true)
+            ->assertJsonPath('data.0.preorder_remaining', 5);
+
+        $this->getJson("/api/v1/products/{$poProduct->slug}")
+            ->assertOk()
+            ->assertJsonPath('data.can_preorder', true)
+            ->assertJsonPath('data.preorder_estimate', 'Estimasi siap 14 hari kerja');
+
+        // Checkout mixed cart: 2 pre-order + 1 ready-stock
+        $res = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Zaid', 'phone' => '081234567890'],
+            'fulfillment_method' => 'pickup',
+            'payment_method' => 'bank_transfer',
+            'items' => [
+                ['product_id' => $poProduct->id, 'quantity' => 2],
+                ['product_id' => $readyProduct->id, 'quantity' => 1],
+            ],
+        ])->assertCreated()
+            ->assertJsonPath('data.is_preorder', true)
+            ->assertJsonPath('data.preorder_estimate', 'Estimasi siap 14 hari kerja')
+            ->assertJsonPath('data.order.is_preorder', true)
+            ->assertJsonPath('data.order.preorder_estimate', 'Estimasi siap 14 hari kerja')
+            ->assertJsonPath('data.grand_total', 350000);
+
+        $poProduct->refresh();
+        $readyProduct->refresh();
+
+        $this->assertSame(0, $poProduct->stock);
+        $this->assertSame(0, $poProduct->reserved_stock);
+        $this->assertSame(2, $poProduct->preorder_count);
+        $this->assertSame(3, $poProduct->preorder_remaining);
+        $this->assertSame(1, $readyProduct->reserved_stock);
+
+        // Exceeding remaining pre-order quota must be rejected
+        $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Umar', 'phone' => '081234567891'],
+            'fulfillment_method' => 'pickup',
+            'items' => [['product_id' => $poProduct->id, 'quantity' => 4]],
+        ])->assertStatus(422)->assertJsonValidationErrors(['items']);
+
+        // Verify payment: sold_count updates cleanly without negative physical stock
+        $admin = User::factory()->create(['role' => UserRole::ADMIN_KEUANGAN, 'is_active' => true]);
+        $order = Order::query()->where('order_number', $res->json('data.order_number'))->firstOrFail();
+
+        app(PaymentService::class)->verify($order->payment, $admin);
+
+        $poProduct->refresh();
+        $readyProduct->refresh();
+        $this->assertSame(0, $poProduct->stock);
+        $this->assertSame(2, $poProduct->sold_count);
+        $this->assertSame(9, $readyProduct->stock);
+        $this->assertSame(0, $readyProduct->reserved_stock);
+        $this->assertSame(1, $readyProduct->sold_count);
+    }
+
+    public function test_expired_and_cancelled_preorders_release_quota_cleanly(): void
+    {
+        $poProduct = $this->createPreorderProduct(stock: 0, quota: 4);
+
+        $res1 = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Ali', 'phone' => '081200001111'],
+            'fulfillment_method' => 'pickup',
+            'items' => [['product_id' => $poProduct->id, 'quantity' => 3]],
+        ])->assertCreated();
+
+        $this->assertSame(3, $poProduct->fresh()->preorder_count);
+
+        $order1 = Order::query()->where('order_number', $res1->json('data.order_number'))->firstOrFail();
+        $order1->update(['expires_at' => now()->subMinute()]);
+
+        app(OrderService::class)->expireOverdueOrders();
+
+        $this->assertSame(OrderStatus::EXPIRED, $order1->fresh()->order_status);
+        $this->assertSame(0, $poProduct->fresh()->preorder_count);
+        $this->assertSame(4, $poProduct->fresh()->preorder_remaining);
+
+        // Paid pre-order then cancelled
+        $res2 = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Hasan', 'phone' => '081200002222'],
+            'fulfillment_method' => 'pickup',
+            'items' => [['product_id' => $poProduct->id, 'quantity' => 2]],
+        ])->assertCreated();
+
+        $admin = User::factory()->create(['role' => UserRole::SUPER_ADMIN, 'is_active' => true]);
+        $order2 = Order::query()->where('order_number', $res2->json('data.order_number'))->firstOrFail();
+        app(PaymentService::class)->verify($order2->payment, $admin);
+
+        $this->assertSame(PaymentStatus::PAID, $order2->fresh()->payment_status);
+        $this->assertSame(2, $poProduct->fresh()->sold_count);
+
+        app(OrderService::class)->updateStatus($order2->fresh(), OrderStatus::CANCELLED, 'Dibatalkan pembeli', $admin);
+
+        $poProduct->refresh();
+        $this->assertSame(0, $poProduct->stock);
+        $this->assertSame(0, $poProduct->preorder_count);
+        $this->assertSame(0, $poProduct->sold_count);
+    }
+
+    public function test_admin_can_configure_preorder_on_product(): void
+    {
+        $category = $this->createCategory();
+        $admin = User::factory()->create(['role' => UserRole::ADMIN_PRODUK, 'is_active' => true]);
+
+        $res = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/admin/products', [
+            'category_id' => $category->id,
+            'name' => 'Jaket Alumni 2 Abad',
+            'sku' => 'PNY-JKT-001',
+            'description' => 'Jaket bordir eksklusif sistem PO',
+            'price' => 320000,
+            'stock' => 0,
+            'is_preorder' => true,
+            'preorder_estimate' => 'Estimasi kirim 21 hari',
+            'preorder_quota' => 50,
+            'is_active' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.is_preorder', true)
+            ->assertJsonPath('data.preorder_estimate', 'Estimasi kirim 21 hari')
+            ->assertJsonPath('data.preorder_quota', 50);
+
+        $productId = $res->json('data.id');
+
+        $this->actingAs($admin, 'sanctum')->patchJson("/api/v1/admin/products/{$productId}", [
+            'preorder_quota' => 80,
+        ])->assertOk()->assertJsonPath('data.preorder_quota', 80);
+    }
+}

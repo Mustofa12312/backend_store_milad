@@ -32,6 +32,10 @@ class ProductController extends Controller
             $query->whereHas('category', fn ($q) => $q->where('slug', $categorySlug));
         }
 
+        if ($request->boolean('preorder')) {
+            $query->where('is_preorder', true);
+        }
+
         if ($request->filled('min_price')) {
             $minPrice = (float) $request->query('min_price');
             $query->whereRaw('COALESCE(NULLIF(discount_price, 0), price) >= ?', [$minPrice]);
