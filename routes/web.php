@@ -14,7 +14,7 @@ Route::get('/', function () {
         'name' => config('app.name'),
         'status' => 'ok',
         'api' => url('/api/v1'),
-        'admin' => url('/admin'),
+        'panel' => url('/panel'),
     ]);
 });
 

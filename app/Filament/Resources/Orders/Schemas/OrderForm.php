@@ -23,9 +23,9 @@ class OrderForm
                     ->schema([
                         TextInput::make('order_number')->label('No. Pesanan')->disabled(),
                         Select::make('order_status')
-                            ->label('Status Pesanan')
+                            ->label('Status Pesanan (ubah via aksi Ubah Status)')
                             ->options(OrderStatus::options())
-                            ->required(),
+                            ->disabled(),
                         Select::make('payment_status')
                             ->label('Status Pembayaran')
                             ->options(PaymentStatus::options())

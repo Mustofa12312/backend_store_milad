@@ -30,6 +30,7 @@ class SeoController extends Controller
             'User-agent: *',
             'Allow: /',
             'Disallow: /admin',
+            'Disallow: /panel',
             'Disallow: /api/',
             "Sitemap: {$baseUrl}/sitemap.xml",
             '',

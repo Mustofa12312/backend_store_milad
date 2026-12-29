@@ -7,6 +7,7 @@ use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 class AdminSettingController extends Controller
 {
@@ -31,6 +32,8 @@ class AdminSettingController extends Controller
         foreach ($keys as $key) {
             $data[$key] = Setting::getValue($key, '');
         }
+        $qrisPath = Setting::getValue('qris_image_path');
+        $data['qris_image_url'] = $qrisPath ? Storage::disk('public')->url($qrisPath) : null;
 
         return response()->json([
             'success' => true,
@@ -79,6 +82,32 @@ class AdminSettingController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Pengaturan toko & pengadaan PO berhasil disimpan.',
+        ]);
+    }
+
+    public function uploadQrisImage(Request $request): JsonResponse
+    {
+        $request->validate([
+            'qris_image' => [
+                'required',
+                'file',
+                'mimes:jpg,jpeg,png,webp,svg',
+                'mimetypes:image/jpeg,image/png,image/webp,image/svg+xml',
+                'max:5120',
+            ],
+        ]);
+
+        $path = $request->file('qris_image')->store('payment', 'public');
+        Setting::setValue('qris_image_path', $path, 'payment');
+        Cache::forget('public_store_config');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Gambar QRIS berhasil diperbarui.',
+            'data' => [
+                'qris_image_path' => $path,
+                'qris_image_url' => Storage::disk('public')->url($path),
+            ],
         ]);
     }
 }

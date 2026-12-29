@@ -101,10 +101,18 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:super_admin,admin_produk')->group(function () {
             Route::post('/categories', [AdminCategoryController::class, 'store']);
             Route::patch('/categories/{id}', [AdminCategoryController::class, 'update']);
+            Route::post('/categories/{id}/image', [AdminCategoryController::class, 'uploadImage']);
             Route::delete('/categories/{id}', [AdminCategoryController::class, 'destroy']);
             Route::post('/products', [AdminProductController::class, 'store']);
             Route::patch('/products/{id}', [AdminProductController::class, 'update']);
+            Route::delete('/products/{id}', [AdminProductController::class, 'destroy']);
             Route::post('/products/{id}/adjust-stock', [AdminProductController::class, 'adjustStock']);
+            Route::post('/products/{id}/images', [AdminProductController::class, 'uploadImage']);
+            Route::patch('/products/{id}/images/{imageId}/primary', [AdminProductController::class, 'setPrimaryImage']);
+            Route::delete('/products/{id}/images/{imageId}', [AdminProductController::class, 'deleteImage']);
+            Route::post('/products/{id}/variants', [AdminProductController::class, 'storeVariant']);
+            Route::patch('/products/{id}/variants/{variantId}', [AdminProductController::class, 'updateVariant']);
+            Route::delete('/products/{id}/variants/{variantId}', [AdminProductController::class, 'deleteVariant']);
             Route::post('/suppliers', [AdminSupplierController::class, 'store']);
             Route::patch('/suppliers/{id}', [AdminSupplierController::class, 'update']);
             Route::post('/purchase-orders', [AdminPurchaseOrderController::class, 'store']);
@@ -123,6 +131,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:super_admin')->group(function () {
             Route::get('/settings', [AdminSettingController::class, 'index']);
             Route::patch('/settings', [AdminSettingController::class, 'update']);
+            Route::post('/settings/qris-image', [AdminSettingController::class, 'uploadQrisImage']);
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::post('/users', [AdminUserController::class, 'store']);
             Route::patch('/users/{id}', [AdminUserController::class, 'update']);

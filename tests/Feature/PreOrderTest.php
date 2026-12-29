@@ -268,4 +268,67 @@ class PreOrderTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['status']);
     }
+
+    public function test_always_preorder_mode_and_availability_filters(): void
+    {
+        $category = $this->createCategory();
+
+        // Product explicitly set to Pre-Order ("always") even if physical stock column > 0
+        $alwaysPo = Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Plakat Khusus Pre-Order',
+            'slug' => 'plakat-khusus-po-'.uniqid(),
+            'sku' => 'PNY-ALS-'.uniqid(),
+            'description' => 'Hanya bisa dipesan melalui Pre-Order',
+            'price' => 250000,
+            'stock' => 10,
+            'reserved_stock' => 0,
+            'is_preorder' => true,
+            'preorder_mode' => 'always',
+            'preorder_estimate' => 'Estimasi 10 hari',
+            'preorder_quota' => 20,
+            'is_active' => true,
+        ]);
+
+        // Product with ready stock and auto-PO fallback when out of stock
+        $readyFirst = Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Kaos Ready Dulu',
+            'slug' => 'kaos-ready-dulu-'.uniqid(),
+            'sku' => 'PNY-RDY2-'.uniqid(),
+            'description' => 'Beli langsung selama stok tersedia',
+            'price' => 150000,
+            'stock' => 5,
+            'reserved_stock' => 0,
+            'is_preorder' => true,
+            'preorder_mode' => 'when_out_of_stock',
+            'preorder_estimate' => 'Estimasi 7 hari',
+            'is_active' => true,
+        ]);
+
+        $this->getJson('/api/v1/products?availability=preorder')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $alwaysPo->id)
+            ->assertJsonPath('data.0.can_preorder', true);
+
+        $this->getJson('/api/v1/products?availability=ready')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $readyFirst->id)
+            ->assertJsonPath('data.0.can_preorder', false);
+
+        // Checkout on "always" PO product treats it as Pre-Order and leaves physical stock untouched
+        $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Fatimah', 'phone' => '081277778888'],
+            'fulfillment_method' => 'pickup',
+            'items' => [['product_id' => $alwaysPo->id, 'quantity' => 2]],
+        ])->assertCreated()
+            ->assertJsonPath('data.is_preorder', true);
+
+        $alwaysPo->refresh();
+        $this->assertSame(10, $alwaysPo->stock);
+        $this->assertSame(0, $alwaysPo->reserved_stock);
+        $this->assertSame(2, $alwaysPo->preorder_count);
+    }
 }

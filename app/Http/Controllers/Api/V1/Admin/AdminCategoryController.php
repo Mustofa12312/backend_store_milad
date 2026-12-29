@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\HeritageAssetGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -17,7 +18,10 @@ class AdminCategoryController extends Controller
             ->withCount('products')
             ->orderBy('sort_order')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(fn (Category $c) => array_merge($c->toArray(), [
+                'image_url' => $c->image_url,
+            ]));
 
         return response()->json([
             'success' => true,
@@ -44,12 +48,19 @@ class AdminCategoryController extends Controller
         }
 
         $category = Category::query()->create($validated);
+
+        if (! $category->image) {
+            $category->update([
+                'image' => HeritageAssetGenerator::generateCategoryImage($category->slug, $category->name),
+            ]);
+        }
+
         Cache::forget('public_categories');
 
         return response()->json([
             'success' => true,
             'message' => 'Kategori berhasil ditambahkan.',
-            'data' => $category,
+            'data' => array_merge($category->fresh()->toArray(), ['image_url' => $category->image_url]),
         ], 201);
     }
 
@@ -72,10 +83,33 @@ class AdminCategoryController extends Controller
         $category->update($validated);
         Cache::forget('public_categories');
 
+        $fresh = $category->fresh();
+
         return response()->json([
             'success' => true,
             'message' => 'Kategori berhasil diperbarui.',
-            'data' => $category->fresh(),
+            'data' => array_merge($fresh->toArray(), ['image_url' => $fresh->image_url]),
+        ]);
+    }
+
+    public function uploadImage(Request $request, int $id): JsonResponse
+    {
+        $category = Category::query()->findOrFail($id);
+
+        $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
+        ]);
+
+        $path = $request->file('image')->store('categories', 'public');
+        $category->update(['image' => $path]);
+        Cache::forget('public_categories');
+
+        $fresh = $category->fresh();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Gambar kategori berhasil diunggah.',
+            'data' => array_merge($fresh->toArray(), ['image_url' => $fresh->image_url]),
         ]);
     }
 

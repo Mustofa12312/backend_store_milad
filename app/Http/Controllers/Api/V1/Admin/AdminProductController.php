@@ -8,11 +8,13 @@ use App\Models\InventoryTransaction;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\PurchaseOrderItem;
 use App\Services\InventoryService;
 use App\Support\HeritageAssetGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -42,12 +44,7 @@ class AdminProductController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => collect($products->items())->map(fn (Product $p) => array_merge($p->toArray(), [
-                'available_stock' => $p->available_stock,
-                'preorder_remaining' => $p->preorder_remaining,
-                'can_preorder' => $p->can_preorder,
-                'primary_image_url' => $p->primary_image_url,
-            ])),
+            'data' => collect($products->items())->map(fn (Product $p) => $this->formatAdminProduct($p)),
             'meta' => [
                 'current_page' => $products->currentPage(),
                 'last_page' => $products->lastPage(),
@@ -119,7 +116,7 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Produk berhasil ditambahkan.',
-            'data' => $product,
+            'data' => $this->formatAdminProduct($product),
         ], 201);
     }
 
@@ -156,7 +153,245 @@ class AdminProductController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Produk berhasil diperbarui.',
-            'data' => $product->fresh(['category', 'images', 'variants']),
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ]);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        $product = Product::query()->with('images')->findOrFail($id);
+
+        if (
+            $product->reserved_stock > 0
+            || $product->orderItems()->exists()
+            || PurchaseOrderItem::query()->where('product_id', $product->id)->exists()
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Produk yang memiliki riwayat pesanan, Purchase Order, atau stok tereservasi tidak dapat dihapus. Nonaktifkan produk saja.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($product) {
+            foreach ($product->images as $img) {
+                $this->deleteUnusedStorageFile($img->image_path, $img->id);
+            }
+            $product->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Produk berhasil dihapus.',
+        ]);
+    }
+
+    public function uploadImage(Request $request, int $id): JsonResponse
+    {
+        $product = Product::query()->with('images')->findOrFail($id);
+
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
+            'is_primary' => ['nullable', 'boolean'],
+        ]);
+
+        $path = $request->file('image')->store("products/{$product->slug}", 'public');
+        $makePrimary = (bool) ($validated['is_primary'] ?? ($product->images->isEmpty()));
+
+        DB::transaction(function () use ($product, $path, $makePrimary) {
+            if ($makePrimary) {
+                $product->images()->update(['is_primary' => false]);
+            }
+
+            $nextSort = ((int) $product->images()->max('sort_order')) + 1;
+
+            ProductImage::query()->create([
+                'product_id' => $product->id,
+                'image_path' => $path,
+                'is_primary' => $makePrimary,
+                'sort_order' => $nextSort,
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto produk berhasil diunggah.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ], 201);
+    }
+
+    public function setPrimaryImage(int $id, int $imageId): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+        $image = ProductImage::query()->where('product_id', $product->id)->findOrFail($imageId);
+
+        DB::transaction(function () use ($product, $image) {
+            $product->images()->update(['is_primary' => false]);
+            $image->update(['is_primary' => true]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto utama berhasil diperbarui.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ]);
+    }
+
+    public function deleteImage(int $id, int $imageId): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+        $image = ProductImage::query()->where('product_id', $product->id)->findOrFail($imageId);
+
+        DB::transaction(function () use ($product, $image) {
+            $wasPrimary = $image->is_primary;
+            $path = $image->image_path;
+            $deletedId = $image->id;
+            $image->delete();
+
+            $this->deleteUnusedStorageFile($path, $deletedId);
+
+            if ($wasPrimary) {
+                $next = $product->images()->orderBy('sort_order')->first();
+                if ($next) {
+                    $next->update(['is_primary' => true]);
+                }
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto produk berhasil dihapus.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ]);
+    }
+
+    public function storeVariant(Request $request, int $id): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+
+        $validated = $request->validate([
+            'variant_name' => ['required', 'string', 'max:80'],
+            'variant_value' => ['required', 'string', 'max:100'],
+            'sku' => ['required', 'string', 'max:100', 'unique:product_variants,sku'],
+            'price_adjustment' => ['nullable', 'numeric'],
+            'stock' => ['required', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+        ]);
+
+        DB::transaction(function () use ($product, $validated) {
+            ProductVariant::query()->create([
+                'product_id' => $product->id,
+                'variant_name' => trim($validated['variant_name']),
+                'variant_value' => trim($validated['variant_value']),
+                'sku' => trim($validated['sku']),
+                'price_adjustment' => (float) ($validated['price_adjustment'] ?? 0),
+                'stock' => (int) $validated['stock'],
+                'reserved_stock' => 0,
+                'is_active' => $validated['is_active'] ?? true,
+            ]);
+
+            $this->syncProductStockFromVariants($product);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Varian produk berhasil ditambahkan.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ], 201);
+    }
+
+    public function updateVariant(Request $request, int $id, int $variantId): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+        $variant = ProductVariant::query()->where('product_id', $product->id)->findOrFail($variantId);
+
+        $validated = $request->validate([
+            'variant_name' => ['sometimes', 'string', 'max:80'],
+            'variant_value' => ['sometimes', 'string', 'max:100'],
+            'sku' => ['sometimes', 'string', 'max:100', "unique:product_variants,sku,{$variant->id}"],
+            'price_adjustment' => ['nullable', 'numeric'],
+            'stock' => ['sometimes', 'integer', 'min:0'],
+            'is_active' => ['boolean'],
+        ]);
+
+        if (array_key_exists('stock', $validated) && (int) $validated['stock'] < (int) $variant->reserved_stock) {
+            throw ValidationException::withMessages([
+                'stock' => ["Stok varian tidak boleh lebih kecil dari stok tereservasi ({$variant->reserved_stock})."],
+            ]);
+        }
+
+        DB::transaction(function () use ($product, $variant, $validated) {
+            $variant->update($validated);
+            $this->syncProductStockFromVariants($product);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Varian produk berhasil diperbarui.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ]);
+    }
+
+    public function deleteVariant(int $id, int $variantId): JsonResponse
+    {
+        $product = Product::query()->findOrFail($id);
+        $variant = ProductVariant::query()->where('product_id', $product->id)->findOrFail($variantId);
+
+        if ($variant->reserved_stock > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Varian yang memiliki stok tereservasi tidak dapat dihapus.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($product, $variant) {
+            $variant->delete();
+            $this->syncProductStockFromVariants($product);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Varian produk berhasil dihapus.',
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+        ]);
+    }
+
+    private function syncProductStockFromVariants(Product $product): void
+    {
+        if ($product->variants()->exists()) {
+            $product->stock = (int) $product->variants()->sum('stock');
+            $product->reserved_stock = (int) $product->variants()->sum('reserved_stock');
+            $product->save();
+        }
+    }
+
+    private function deleteUnusedStorageFile(?string $path, int $excludingImageId): void
+    {
+        if (! $path || str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return;
+        }
+
+        $stillUsed = ProductImage::query()
+            ->where('image_path', $path)
+            ->where('id', '!=', $excludingImageId)
+            ->exists();
+
+        if (! $stillUsed && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
+    private function formatAdminProduct(Product $p): array
+    {
+        $p->loadMissing(['category', 'images', 'variants']);
+
+        return array_merge($p->toArray(), [
+            'available_stock' => $p->available_stock,
+            'preorder_remaining' => $p->preorder_remaining,
+            'can_preorder' => $p->can_preorder,
+            'primary_image_url' => $p->primary_image_url,
+            'images' => $p->images->map(fn (ProductImage $img) => array_merge($img->toArray(), [
+                'url' => $img->image_url,
+            ]))->values()->all(),
         ]);
     }
 
