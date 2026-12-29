@@ -22,6 +22,7 @@ class AdminSettingController extends Controller
             'pickup_location_info',
             'shipping_flat_rate',
             'payment_expiry_hours',
+            'order_tracking_enabled',
             'qris_merchant_name',
             'bank_accounts',
             'po_default_dp_percentage',
@@ -32,6 +33,10 @@ class AdminSettingController extends Controller
         foreach ($keys as $key) {
             $data[$key] = Setting::getValue($key, '');
         }
+        $data['order_tracking_enabled'] = filter_var(
+            Setting::getValue('order_tracking_enabled', '1'),
+            FILTER_VALIDATE_BOOLEAN
+        );
         $qrisPath = Setting::getValue('qris_image_path');
         $data['qris_image_url'] = $qrisPath ? Storage::disk('public')->url($qrisPath) : null;
 
@@ -50,12 +55,15 @@ class AdminSettingController extends Controller
             'store_email' => ['nullable', 'email', 'max:150'],
             'store_address' => ['nullable', 'string', 'max:500'],
             'pickup_location_info' => ['nullable', 'string', 'max:500'],
-            'shipping_flat_rate' => ['required', 'numeric', 'min:0'],
-            'payment_expiry_hours' => ['required', 'integer', 'min:1', 'max:168'],
+            'shipping_flat_rate' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'payment_expiry_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168'],
+            'order_tracking_enabled' => ['sometimes', 'boolean'],
             'qris_merchant_name' => ['nullable', 'string', 'max:180'],
-            'bank_accounts' => ['required', 'string'],
-            'po_default_dp_percentage' => ['required', 'numeric', 'min:1', 'max:100'],
+            'bank_accounts' => ['sometimes', 'required', 'string'],
+            'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
             'po_terms' => ['nullable', 'string', 'max:1000'],
+            'store_name' => ['sometimes', 'required', 'string', 'max:150'],
+            'store_whatsapp' => ['sometimes', 'required', 'string', 'max:30'],
         ]);
 
         $groups = [
@@ -64,6 +72,7 @@ class AdminSettingController extends Controller
             'store_whatsapp' => 'general',
             'store_email' => 'general',
             'store_address' => 'general',
+            'order_tracking_enabled' => 'general',
             'pickup_location_info' => 'fulfillment',
             'shipping_flat_rate' => 'fulfillment',
             'payment_expiry_hours' => 'payment',
@@ -74,7 +83,10 @@ class AdminSettingController extends Controller
         ];
 
         foreach ($validated as $key => $value) {
-            Setting::setValue($key, (string) ($value ?? ''), $groups[$key] ?? 'general');
+            $storedValue = $key === 'order_tracking_enabled'
+                ? ($value ? '1' : '0')
+                : (string) ($value ?? '');
+            Setting::setValue($key, $storedValue, $groups[$key] ?? 'general');
         }
 
         Cache::forget('public_store_config');

@@ -47,6 +47,8 @@ class StoreSettings extends Page
 
     public string $po_terms = '';
 
+    public bool $order_tracking_enabled = true;
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole([UserRole::SUPER_ADMIN]) ?? false;
@@ -66,6 +68,7 @@ class StoreSettings extends Page
         $this->bank_accounts_json = (string) Setting::getValue('bank_accounts', '[]');
         $this->po_default_dp_percentage = (string) Setting::getValue('po_default_dp_percentage', '50');
         $this->po_terms = (string) Setting::getValue('po_terms', '');
+        $this->order_tracking_enabled = filter_var(Setting::getValue('order_tracking_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
     }
 
     public function save(): void
@@ -82,6 +85,7 @@ class StoreSettings extends Page
         Setting::setValue('bank_accounts', $this->bank_accounts_json, 'payment');
         Setting::setValue('po_default_dp_percentage', $this->po_default_dp_percentage, 'procurement');
         Setting::setValue('po_terms', $this->po_terms, 'procurement');
+        Setting::setValue('order_tracking_enabled', $this->order_tracking_enabled ? '1' : '0', 'general');
 
         Cache::forget('public_store_config');
 

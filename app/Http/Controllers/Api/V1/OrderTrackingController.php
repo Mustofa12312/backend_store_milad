@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadPaymentProofRequest;
 use App\Http\Resources\OrderTrackingResource;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Services\PaymentService;
 use App\Services\ReportExportService;
 use App\Support\PhoneNormalizer;
@@ -17,6 +18,13 @@ class OrderTrackingController extends Controller
 {
     public function show(Request $request, string $orderNumber): JsonResponse
     {
+        if (! filter_var(Setting::getValue('order_tracking_enabled', '1'), FILTER_VALIDATE_BOOLEAN)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Fitur Lacak Pesanan sedang dinonaktifkan sementara oleh pengelola toko.',
+            ], 403);
+        }
+
         $phone = (string) $request->query('phone', '');
         if ($phone === '') {
             return response()->json([

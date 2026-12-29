@@ -26,6 +26,12 @@
                     <label class="block text-sm font-medium mb-1">Informasi Lokasi Pengambilan (Pickup)</label>
                     <input type="text" wire:model="pickup_location_info" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
                 </div>
+                <div class="md:col-span-2 pt-2">
+                    <label class="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                        <input type="checkbox" wire:model="order_tracking_enabled" class="rounded border-gray-300" />
+                        <span>Aktifkan Halaman Lacak Pesanan Publik (/tracking)</span>
+                    </label>
+                </div>
             </div>
         </x-filament::section>
 
