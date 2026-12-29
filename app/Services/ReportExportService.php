@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
@@ -49,6 +50,21 @@ class ReportExportService
         ])->setPaper('a5', 'portrait');
 
         return $pdf->stream("Label-{$order->order_number}.pdf");
+    }
+
+    public function streamPurchaseOrderPdf(PurchaseOrder $po): Response
+    {
+        $po->loadMissing(['supplier', 'items', 'creator', 'approver']);
+        $storeName = Setting::getValue('store_name', 'Panyeppen Heritage Store');
+        $storeAddress = Setting::getValue('store_address', 'PP. Panyeppen, Pamekasan, Madura');
+
+        $pdf = Pdf::loadView('pdf.purchase-order', [
+            'po' => $po,
+            'storeName' => $storeName,
+            'storeAddress' => $storeAddress,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream("PO-{$po->po_number}.pdf");
     }
 
     public function getSalesData(string $period = 'monthly', ?string $from = null, ?string $to = null): Collection

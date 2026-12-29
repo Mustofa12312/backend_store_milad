@@ -4,7 +4,9 @@ use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminPaymentController;
+use App\Http\Controllers\Api\V1\Admin\AdminPurchaseOrderController;
 use App\Http\Controllers\Api\V1\Admin\AdminReportController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupplierController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CheckoutController;
 use App\Http\Controllers\Api\V1\CouponController;
@@ -69,6 +71,25 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('role:super_admin,admin_produk,admin_keuangan')->group(function () {
             Route::get('/reports/inventory', [AdminReportController::class, 'inventory']);
+            Route::get('/suppliers', [AdminSupplierController::class, 'index']);
+            Route::get('/purchase-orders', [AdminPurchaseOrderController::class, 'index']);
+            Route::get('/purchase-orders/{id}', [AdminPurchaseOrderController::class, 'show']);
+            Route::get('/purchase-orders/{id}/pdf', [AdminPurchaseOrderController::class, 'pdf']);
+        });
+
+        Route::middleware('role:super_admin,admin_produk')->group(function () {
+            Route::post('/suppliers', [AdminSupplierController::class, 'store']);
+            Route::patch('/suppliers/{id}', [AdminSupplierController::class, 'update']);
+            Route::post('/purchase-orders', [AdminPurchaseOrderController::class, 'store']);
+            Route::post('/purchase-orders/{id}/order', [AdminPurchaseOrderController::class, 'markOrdered']);
+            Route::post('/purchase-orders/{id}/receive', [AdminPurchaseOrderController::class, 'receiveGoods']);
+            Route::post('/purchase-orders/{id}/cancel', [AdminPurchaseOrderController::class, 'cancel']);
+        });
+
+        Route::middleware('role:super_admin,admin_keuangan')->group(function () {
+            Route::post('/purchase-orders/{id}/approve', [AdminPurchaseOrderController::class, 'approve']);
+            Route::post('/purchase-orders/{id}/payments', [AdminPurchaseOrderController::class, 'recordPayment']);
+            Route::get('/purchase-order-payments/{paymentId}/proof', [AdminPurchaseOrderController::class, 'viewPaymentProof']);
         });
     });
 });

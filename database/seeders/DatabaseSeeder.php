@@ -8,6 +8,10 @@ use App\Enums\InventoryTransactionType;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\PurchaseOrderPaymentScheme;
+use App\Enums\PurchaseOrderPaymentStatus;
+use App\Enums\PurchaseOrderPaymentType;
+use App\Enums\PurchaseOrderStatus;
 use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\Coupon;
@@ -20,7 +24,11 @@ use App\Models\PaymentLog;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
+use App\Models\PurchaseOrderPayment;
 use App\Models\Setting;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\HeritageAssetGenerator;
 use Illuminate\Database\Seeder;
@@ -167,7 +175,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Sarung Tenun Songket Panyeppen Edition',
                 'slug' => 'sarung-tenun-songket-panyeppen-edition',
                 'sku' => 'PNY-BSN-003',
-                'description' => 'Sarung tenun motif klasik Madura berpadu warna Deep Green & Antique Gold. Diproduksi terbatas khusus peringatan 200 tahun berdirinya Pondok Pesantren Panyeppen.',
+                'description' => 'Sarung tenun motif klasik Madura berpadu warna Deep Green & Antique Gold. Diproduksi terbatas khusus peringatan dua abad berdirinya Pondok Pesantren Panyeppen.',
                 'price' => 295000,
                 'discount_price' => null,
                 'stock' => 60,
@@ -357,7 +365,7 @@ class DatabaseSeeder extends Seeder
         Coupon::query()->updateOrCreate(
             ['code' => 'MILAD2ABAD'],
             [
-                'description' => 'Diskon 10% menyambut 200 tahun Pondok Pesantren Panyeppen (maks. Rp 50.000)',
+                'description' => 'Diskon 10% menyambut dua abad Pondok Pesantren Panyeppen (maks. Rp 50.000)',
                 'discount_type' => DiscountType::PERCENTAGE,
                 'discount_value' => 10,
                 'minimum_purchase' => 150000,
@@ -468,6 +476,110 @@ class DatabaseSeeder extends Seeder
                 'description' => 'Pesanan telah diambil di stand resmi PP. Panyeppen.',
                 'changed_by' => $superAdmin->id,
                 'created_at' => now()->subDays(1),
+            ]);
+        }
+
+        $supplierKonveksi = Supplier::query()->updateOrCreate(
+            ['code' => 'SUP-001'],
+            [
+                'name' => 'Konveksi Al-Barokah Pamekasan',
+                'contact_person' => 'H. Abdul Karim',
+                'phone' => '081230001122',
+                'email' => 'order@albarokah-konveksi.example.com',
+                'address' => 'Jl. Raya Palengaan KM 5, Pamekasan, Madura',
+                'bank_name' => 'Bank Syariah Indonesia (BSI)',
+                'bank_account_number' => '7112233445',
+                'bank_account_holder' => 'CV Al-Barokah Konveksi',
+                'is_active' => true,
+            ]
+        );
+
+        Supplier::query()->updateOrCreate(
+            ['code' => 'SUP-002'],
+            [
+                'name' => 'Percetakan Turats Madura',
+                'contact_person' => 'Ust. Fathurrahman',
+                'phone' => '081350004455',
+                'email' => 'percetakan@turats.example.com',
+                'address' => 'Jl. Trunojoyo No. 88, Pamekasan, Madura',
+                'bank_name' => 'Bank Mandiri',
+                'bank_account_number' => '1400088990011',
+                'bank_account_holder' => 'Percetakan Turats Madura',
+                'is_active' => true,
+            ]
+        );
+
+        Supplier::query()->updateOrCreate(
+            ['code' => 'SUP-003'],
+            [
+                'name' => 'Pengrajin Jati Sumenep',
+                'contact_person' => 'Bapak Syafiudin',
+                'phone' => '081770006677',
+                'address' => 'Sentra Ukir Karduluk, Sumenep, Madura',
+                'bank_name' => 'BRI',
+                'bank_account_number' => '009501002233501',
+                'bank_account_holder' => 'Syafiudin',
+                'is_active' => true,
+            ]
+        );
+
+        if (PurchaseOrder::query()->count() === 0) {
+            $koko = $seededProducts['koko-heritage-milad-2-abad'];
+            $peci = $seededProducts['peci-songkok-beludru-emblem-2-abad'];
+
+            $samplePo = PurchaseOrder::query()->create([
+                'po_number' => 'PO-261229-KVN01',
+                'supplier_id' => $supplierKonveksi->id,
+                'created_by' => $superAdmin->id,
+                'approved_by' => $superAdmin->id,
+                'approved_at' => now()->subDays(3),
+                'order_date' => now()->subDays(3)->toDateString(),
+                'expected_date' => now()->addDays(4)->toDateString(),
+                'status' => PurchaseOrderStatus::ORDERED,
+                'payment_scheme' => PurchaseOrderPaymentScheme::DP,
+                'dp_percentage' => 50,
+                'dp_amount' => 4500000,
+                'paid_amount' => 4500000,
+                'payment_status' => PurchaseOrderPaymentStatus::DP_PAID,
+                'subtotal' => 9000000,
+                'discount_total' => 0,
+                'tax_total' => 0,
+                'shipping_cost' => 0,
+                'grand_total' => 9000000,
+                'notes' => 'Restock gelombang 2 Koko & Peci Milad Dua Abad (DP 50%, pelunasan saat barang tiba).',
+            ]);
+
+            PurchaseOrderItem::query()->create([
+                'purchase_order_id' => $samplePo->id,
+                'product_id' => $koko->id,
+                'product_name' => $koko->name,
+                'sku' => $koko->sku,
+                'quantity_ordered' => 50,
+                'quantity_received' => 0,
+                'unit_cost' => 120000,
+                'subtotal' => 6000000,
+            ]);
+
+            PurchaseOrderItem::query()->create([
+                'purchase_order_id' => $samplePo->id,
+                'product_id' => $peci->id,
+                'product_name' => $peci->name,
+                'sku' => $peci->sku,
+                'quantity_ordered' => 50,
+                'quantity_received' => 0,
+                'unit_cost' => 60000,
+                'subtotal' => 3000000,
+            ]);
+
+            PurchaseOrderPayment::query()->create([
+                'purchase_order_id' => $samplePo->id,
+                'payment_type' => PurchaseOrderPaymentType::DP,
+                'payment_method' => 'bank_transfer',
+                'amount' => 4500000,
+                'paid_at' => now()->subDays(3),
+                'reference_number' => 'TRF-BSI-261226-001',
+                'notes' => 'Pembayaran DP 50% ke Konveksi Al-Barokah',
+                'recorded_by' => $superAdmin->id,
             ]);
         }
     }

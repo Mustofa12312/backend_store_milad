@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\PurchaseOrderPaymentStatus;
+use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\PurchaseOrder;
 use Illuminate\Http\JsonResponse;
 
 class AdminDashboardController extends Controller
@@ -25,6 +28,14 @@ class AdminDashboardController extends Controller
         $lowStockProducts = Product::query()
             ->whereRaw('(stock - reserved_stock) <= min_stock_threshold')
             ->count();
+        $activePurchaseOrders = PurchaseOrder::query()
+            ->whereNotIn('status', [PurchaseOrderStatus::RECEIVED, PurchaseOrderStatus::CANCELLED])
+            ->count();
+        $unpaidPoBalance = (float) PurchaseOrder::query()
+            ->where('status', '!=', PurchaseOrderStatus::CANCELLED)
+            ->where('payment_status', '!=', PurchaseOrderPaymentStatus::PAID)
+            ->selectRaw('COALESCE(SUM(grand_total - paid_amount), 0) as balance')
+            ->value('balance');
 
         return response()->json([
             'success' => true,
@@ -36,6 +47,8 @@ class AdminDashboardController extends Controller
                 'processing' => $processing,
                 'total_products' => $totalProducts,
                 'low_stock_products' => $lowStockProducts,
+                'active_purchase_orders' => $activePurchaseOrders,
+                'unpaid_po_balance' => $unpaidPoBalance,
             ],
         ]);
     }

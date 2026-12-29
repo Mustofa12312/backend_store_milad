@@ -34,6 +34,9 @@ class InventoryTransactionsTable
                 TextColumn::make('order.order_number')
                     ->label('Pesanan')
                     ->placeholder('-'),
+                TextColumn::make('purchaseOrder.po_number')
+                    ->label('Purchase Order')
+                    ->placeholder('-'),
                 TextColumn::make('note')
                     ->label('Catatan')
                     ->wrap(),

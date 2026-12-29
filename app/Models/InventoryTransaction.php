@@ -15,6 +15,7 @@ class InventoryTransaction extends Model
         'product_id',
         'product_variant_id',
         'order_id',
+        'purchase_order_id',
         'type',
         'quantity',
         'stock_before',
@@ -46,6 +47,11 @@ class InventoryTransaction extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function purchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseOrder::class);
     }
 
     public function creator(): BelongsTo
