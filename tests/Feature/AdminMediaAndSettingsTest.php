@@ -121,8 +121,11 @@ class AdminMediaAndSettingsTest extends TestCase
         $this->getJson('/api/v1/store-config')
             ->assertOk()
             ->assertJsonPath('data.qris_image_url', $qrisUrl);
+    }
 
-        // Filament moved to /panel so /admin is dedicated to React Admin SPA
+    public function test_filament_panel_is_mounted_at_panel_and_not_admin(): void
+    {
         $this->get('/panel/login')->assertOk();
+        $this->get('/admin')->assertNotFound();
     }
 }

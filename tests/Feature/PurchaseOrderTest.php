@@ -212,28 +212,28 @@ class PurchaseOrderTest extends TestCase
         $this->actingAs($superAdmin);
 
         foreach ([
-            '/admin/reports',
-            '/admin/store-settings',
-            '/admin/suppliers/create',
+            '/panel/reports',
+            '/panel/store-settings',
+            '/panel/suppliers/create',
         ] as $url) {
             $this->get($url)->assertOk();
         }
 
         if (extension_loaded('intl')) {
             foreach ([
-                '/admin',
-                '/admin/categories',
-                '/admin/products',
-                '/admin/products/create',
-                '/admin/orders',
-                '/admin/payments',
-                '/admin/coupons',
-                '/admin/inventory-transactions',
-                '/admin/suppliers',
-                '/admin/purchase-orders',
-                '/admin/purchase-orders/create',
-                '/admin/purchase-order-payments',
-                '/admin/users',
+                '/panel',
+                '/panel/categories',
+                '/panel/products',
+                '/panel/products/create',
+                '/panel/orders',
+                '/panel/payments',
+                '/panel/coupons',
+                '/panel/inventory-transactions',
+                '/panel/suppliers',
+                '/panel/purchase-orders',
+                '/panel/purchase-orders/create',
+                '/panel/purchase-order-payments',
+                '/panel/users',
             ] as $url) {
                 $this->get($url)->assertOk();
             }
