@@ -214,9 +214,7 @@ class PurchaseOrderTest extends TestCase
         foreach ([
             '/admin/reports',
             '/admin/store-settings',
-            '/admin/purchase-orders/create',
             '/admin/suppliers/create',
-            '/admin/products/create',
         ] as $url) {
             $this->get($url)->assertOk();
         }
@@ -226,12 +224,14 @@ class PurchaseOrderTest extends TestCase
                 '/admin',
                 '/admin/categories',
                 '/admin/products',
+                '/admin/products/create',
                 '/admin/orders',
                 '/admin/payments',
                 '/admin/coupons',
                 '/admin/inventory-transactions',
                 '/admin/suppliers',
                 '/admin/purchase-orders',
+                '/admin/purchase-orders/create',
                 '/admin/purchase-order-payments',
                 '/admin/users',
             ] as $url) {

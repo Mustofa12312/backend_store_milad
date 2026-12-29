@@ -12,6 +12,35 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminPaymentController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        $query = Payment::query()->with(['order', 'verifier']);
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->whereHas('order', function ($q) use ($search) {
+                $q->where('order_number', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%");
+            });
+        }
+
+        $payments = $query->latest('updated_at')->paginate(min(50, max(1, (int) $request->integer('per_page', 15))));
+
+        return response()->json([
+            'success' => true,
+            'data' => $payments->items(),
+            'meta' => [
+                'current_page' => $payments->currentPage(),
+                'last_page' => $payments->lastPage(),
+                'per_page' => $payments->perPage(),
+                'total' => $payments->total(),
+            ],
+        ]);
+    }
+
     public function verify(Request $request, int $id, PaymentService $paymentService): JsonResponse
     {
         $validated = $request->validate([

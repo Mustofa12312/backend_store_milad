@@ -53,4 +53,20 @@ class AdminAuthController extends Controller
             'message' => 'Logout berhasil',
         ]);
     }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role?->value,
+                'role_label' => $user->role?->label(),
+            ],
+        ]);
+    }
 }

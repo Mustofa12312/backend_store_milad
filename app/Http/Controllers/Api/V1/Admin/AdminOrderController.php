@@ -6,9 +6,11 @@ use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Services\ReportExportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 
 class AdminOrderController extends Controller
 {
@@ -80,5 +82,19 @@ class AdminOrderController extends Controller
             'message' => 'Status pesanan berhasil diperbarui.',
             'data' => $updated,
         ]);
+    }
+
+    public function invoice(int $id, ReportExportService $exportService): Response
+    {
+        $order = Order::query()->findOrFail($id);
+
+        return $exportService->streamInvoicePdf($order);
+    }
+
+    public function label(int $id, ReportExportService $exportService): Response
+    {
+        $order = Order::query()->findOrFail($id);
+
+        return $exportService->streamShippingLabelPdf($order);
     }
 }
