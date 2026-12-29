@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PaymentStatus;
+use App\Enums\PurchaseOrderStatus;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
@@ -205,5 +206,84 @@ class ReportExportService
         $writer->close();
 
         return response()->download($tempFile, 'laporan-stok-panyeppen-'.now()->format('Ymd-His').'.xlsx')->deleteFileAfterSend(true);
+    }
+
+    public function getPurchaseOrdersData(?string $from = null, ?string $to = null): Collection
+    {
+        $query = PurchaseOrder::query()->with(['supplier', 'items', 'payments']);
+
+        if ($from) {
+            $query->whereDate('order_date', '>=', $from);
+        }
+        if ($to) {
+            $query->whereDate('order_date', '<=', $to);
+        }
+
+        return $query->latest('order_date')->latest('id')->get();
+    }
+
+    public function exportPurchaseOrdersPdf(?string $from = null, ?string $to = null): Response
+    {
+        $purchaseOrders = $this->getPurchaseOrdersData($from, $to);
+        $activePos = $purchaseOrders->where('status', '!=', PurchaseOrderStatus::CANCELLED);
+
+        $totalValue = (float) $activePos->sum('grand_total');
+        $totalPaid = (float) $activePos->sum('paid_amount');
+        $totalRemaining = max(0.0, $totalValue - $totalPaid);
+
+        $pdf = Pdf::loadView('pdf.purchase-orders-report', [
+            'purchaseOrders' => $purchaseOrders,
+            'totalValue' => $totalValue,
+            'totalPaid' => $totalPaid,
+            'totalRemaining' => $totalRemaining,
+            'from' => $from,
+            'to' => $to,
+            'generatedAt' => now()->timezone(config('app.display_timezone', 'Asia/Jakarta'))->format('d M Y H:i').' WIB',
+        ])->setPaper('a4', 'landscape');
+
+        return $pdf->download('laporan-purchase-order-panyeppen-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    public function exportPurchaseOrdersExcel(?string $from = null, ?string $to = null): BinaryFileResponse
+    {
+        $purchaseOrders = $this->getPurchaseOrdersData($from, $to);
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'po_').'.xlsx';
+        $writer = new Writer;
+        $writer->openToFile($tempFile);
+
+        $writer->addRow(Row::fromValues([
+            'No. PO',
+            'Tanggal PO',
+            'Estimasi Tiba',
+            'Supplier',
+            'Skema Pembayaran',
+            'Total PO',
+            'Nominal DP',
+            'Sudah Dibayar',
+            'Sisa Tagihan',
+            'Status Pembayaran',
+            'Status PO',
+        ]));
+
+        foreach ($purchaseOrders as $po) {
+            $writer->addRow(Row::fromValues([
+                $po->po_number,
+                $po->order_date?->format('Y-m-d') ?? '-',
+                $po->expected_date?->format('Y-m-d') ?? '-',
+                $po->supplier?->name ?? '-',
+                $po->payment_scheme?->label() ?? '-',
+                (float) $po->grand_total,
+                (float) $po->dp_amount,
+                (float) $po->paid_amount,
+                $po->remaining_balance,
+                $po->payment_status?->label() ?? '-',
+                $po->status?->label() ?? '-',
+            ]));
+        }
+
+        $writer->close();
+
+        return response()->download($tempFile, 'laporan-purchase-order-panyeppen-'.now()->format('Ymd-His').'.xlsx')->deleteFileAfterSend(true);
     }
 }

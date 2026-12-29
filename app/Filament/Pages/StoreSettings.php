@@ -9,10 +9,13 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cache;
+use UnitEnum;
 
 class StoreSettings extends Page
 {
-    protected static ?string $navigationLabel = 'Pengaturan Toko';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan & Sistem';
+
+    protected static ?string $navigationLabel = 'Pengaturan Toko & PO';
 
     protected static ?string $title = 'Pengaturan Panyeppen Heritage Store';
 
@@ -40,6 +43,10 @@ class StoreSettings extends Page
 
     public string $bank_accounts_json = '[]';
 
+    public string $po_default_dp_percentage = '50';
+
+    public string $po_terms = '';
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole([UserRole::SUPER_ADMIN]) ?? false;
@@ -57,6 +64,8 @@ class StoreSettings extends Page
         $this->payment_expiry_hours = (string) Setting::getValue('payment_expiry_hours', '24');
         $this->qris_merchant_name = (string) Setting::getValue('qris_merchant_name', '');
         $this->bank_accounts_json = (string) Setting::getValue('bank_accounts', '[]');
+        $this->po_default_dp_percentage = (string) Setting::getValue('po_default_dp_percentage', '50');
+        $this->po_terms = (string) Setting::getValue('po_terms', '');
     }
 
     public function save(): void
@@ -71,9 +80,11 @@ class StoreSettings extends Page
         Setting::setValue('payment_expiry_hours', $this->payment_expiry_hours, 'payment');
         Setting::setValue('qris_merchant_name', $this->qris_merchant_name, 'payment');
         Setting::setValue('bank_accounts', $this->bank_accounts_json, 'payment');
+        Setting::setValue('po_default_dp_percentage', $this->po_default_dp_percentage, 'procurement');
+        Setting::setValue('po_terms', $this->po_terms, 'procurement');
 
         Cache::forget('public_store_config');
 
-        Notification::make()->title('Pengaturan toko berhasil disimpan')->success()->send();
+        Notification::make()->title('Pengaturan toko & pengadaan PO berhasil disimpan')->success()->send();
     }
 }

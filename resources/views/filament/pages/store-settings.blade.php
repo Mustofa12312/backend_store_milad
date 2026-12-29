@@ -29,7 +29,7 @@
             </div>
         </x-filament::section>
 
-        <x-filament::section heading="Pembayaran & Pengiriman">
+        <x-filament::section heading="Pembayaran & Pengiriman Pelanggan">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="block text-sm font-medium mb-1">Tarif Ongkir Flat (Rp)</label>
@@ -46,6 +46,19 @@
                 <div class="md:col-span-3">
                     <label class="block text-sm font-medium mb-1">Daftar Rekening Bank (JSON)</label>
                     <textarea wire:model="bank_accounts_json" rows="4" class="w-full font-mono text-xs rounded-lg border-gray-300 dark:bg-gray-800"></textarea>
+                </div>
+            </div>
+        </x-filament::section>
+
+        <x-filament::section heading="Pengaturan Pengadaan & Purchase Order (PO)">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="block text-sm font-medium mb-1">Default Persentase DP PO (%)</label>
+                    <input type="number" min="1" max="100" wire:model="po_default_dp_percentage" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium mb-1">Catatan / Syarat Standar PO</label>
+                    <textarea wire:model="po_terms" rows="2" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" placeholder="Barang dikirim sesuai spesifikasi dan jumlah PO, pelunasan dilakukan setelah serah terima barang."></textarea>
                 </div>
             </div>
         </x-filament::section>

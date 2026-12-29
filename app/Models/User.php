@@ -45,6 +45,10 @@ class User extends Authenticatable implements FilamentUser
 
     public function hasRole(UserRole|array $roles): bool
     {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
         $roles = is_array($roles) ? $roles : [$roles];
 
         return in_array($this->role, $roles, true);

@@ -103,6 +103,8 @@ class DatabaseSeeder extends Seeder
             ]), 'group' => 'payment'],
             ['key' => 'qris_merchant_name', 'value' => 'Panyeppen Heritage Store (NMID: ID1026000200200)', 'group' => 'payment'],
             ['key' => 'qris_image_path', 'value' => $qrisPath, 'group' => 'payment'],
+            ['key' => 'po_default_dp_percentage', 'value' => '50', 'group' => 'procurement'],
+            ['key' => 'po_terms', 'value' => 'Barang dikirim sesuai spesifikasi dan jumlah PO, pelunasan dilakukan setelah serah terima barang.', 'group' => 'procurement'],
         ];
 
         foreach ($settings as $setting) {

@@ -67,6 +67,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/payments/{id}/reject', [AdminPaymentController::class, 'reject']);
             Route::get('/payments/{id}/proof', [AdminPaymentController::class, 'viewProof']);
             Route::get('/reports/sales', [AdminReportController::class, 'sales']);
+            Route::get('/reports/purchase-orders', [AdminReportController::class, 'purchaseOrders']);
         });
 
         Route::middleware('role:super_admin,admin_produk,admin_keuangan')->group(function () {

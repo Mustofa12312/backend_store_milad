@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\PaymentStatus;
+use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Services\ReportExportService;
@@ -71,6 +72,37 @@ class AdminReportController extends Controller
         return response()->json([
             'success' => true,
             'data' => $products,
+        ]);
+    }
+
+    public function purchaseOrders(Request $request, ReportExportService $exportService): Response|JsonResponse
+    {
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $format = $request->query('format', 'json');
+
+        if ($format === 'pdf') {
+            return $exportService->exportPurchaseOrdersPdf($from, $to);
+        }
+
+        if ($format === 'xlsx') {
+            return $exportService->exportPurchaseOrdersExcel($from, $to);
+        }
+
+        $purchaseOrders = $exportService->getPurchaseOrdersData($from, $to);
+        $activePos = $purchaseOrders->where('status', '!=', PurchaseOrderStatus::CANCELLED);
+        $totalValue = (float) $activePos->sum('grand_total');
+        $totalPaid = (float) $activePos->sum('paid_amount');
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'total_po' => $purchaseOrders->count(),
+                'total_value' => $totalValue,
+                'total_paid' => $totalPaid,
+                'total_remaining' => max(0.0, $totalValue - $totalPaid),
+                'purchase_orders' => $purchaseOrders,
+            ],
         ]);
     }
 }
