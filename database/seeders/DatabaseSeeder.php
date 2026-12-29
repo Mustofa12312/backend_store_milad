@@ -121,8 +121,13 @@ class DatabaseSeeder extends Seeder
         ];
 
         $categories = [];
+        $categoryImageOverrides = [
+            'busana-peci' => 'produk/kaos-rawat-cipta-navy-detail.jpeg',
+            'paket-bundling' => 'produk/peci-2-abad-rawat-cipta.jpeg',
+        ];
         foreach ($categoriesData as $cat) {
-            $imgPath = HeritageAssetGenerator::generateCategoryImage($cat['slug'], $cat['name']);
+            $imgPath = $categoryImageOverrides[$cat['slug']]
+                ?? HeritageAssetGenerator::generateCategoryImage($cat['slug'], $cat['name']);
             $categories[$cat['slug']] = Category::query()->updateOrCreate(
                 ['slug' => $cat['slug']],
                 [
@@ -147,7 +152,8 @@ class DatabaseSeeder extends Seeder
                 'stock' => 120,
                 'weight' => 350,
                 'sold_count' => 84,
-                'is_featured' => true,
+                'is_featured' => false,
+                'images' => ['produk/kaos-rawat-cipta-putih.jpeg'],
                 'variants' => [
                     ['variant_name' => 'Ukuran', 'variant_value' => 'M - Deep Green', 'sku' => 'PNY-BSN-001-M-GRN', 'price_adjustment' => 0, 'stock' => 40],
                     ['variant_name' => 'Ukuran', 'variant_value' => 'L - Deep Green', 'sku' => 'PNY-BSN-001-L-GRN', 'price_adjustment' => 0, 'stock' => 45],
@@ -156,20 +162,97 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'category' => 'busana-peci',
-                'name' => 'Peci Songkok Beludru Emblem 2 Abad',
+                'name' => 'Peci Songkok Beludru 2 Abad Rawat Cipta',
                 'slug' => 'peci-songkok-beludru-emblem-2-abad',
                 'sku' => 'PNY-BSN-002',
-                'description' => 'Songkok nasional berbahan beludru halus anti-air dengan pin logam kuningan logo Milad 2 Abad Panyeppen. Dilengkapi kotak kemasan eksklusif bertinta emas.',
-                'price' => 135000,
-                'discount_price' => 115000,
+                'description' => 'Songkok nasional berbahan beludru halus anti-air dengan bordir resmi "2 ABAD PPMU PANYEPPEN Rawat Cipta". Nyaman dipakai dan tampil berwibawa.',
+                'price' => 150000,
+                'discount_price' => 125000,
                 'stock' => 95,
                 'weight' => 250,
-                'sold_count' => 112,
+                'sold_count' => 185,
                 'is_featured' => true,
+                'images' => ['produk/peci-2-abad-rawat-cipta.jpeg'],
                 'variants' => [
                     ['variant_name' => 'Nomor', 'variant_value' => 'No. 6', 'sku' => 'PNY-BSN-002-06', 'price_adjustment' => 0, 'stock' => 25],
                     ['variant_name' => 'Nomor', 'variant_value' => 'No. 7', 'sku' => 'PNY-BSN-002-07', 'price_adjustment' => 0, 'stock' => 35],
                     ['variant_name' => 'Nomor', 'variant_value' => 'No. 8', 'sku' => 'PNY-BSN-002-08', 'price_adjustment' => 0, 'stock' => 35],
+                ],
+            ],
+            [
+                'category' => 'busana-peci',
+                'name' => 'Kaos Heritage Rawat Cipta — Hitam',
+                'slug' => 'kaos-heritage-rawat-cipta-hitam',
+                'sku' => 'PNY-BSN-004',
+                'description' => 'Kaos katun combed 24s premium warna hitam edisi resmi 2 Abad PPMU Panyeppen bertuliskan "RAWAT CIPTA — Berakar Pada Tradisi, Bertumbuh Dalam Inovasi".',
+                'price' => 165000,
+                'discount_price' => 140000,
+                'stock' => 110,
+                'weight' => 280,
+                'sold_count' => 172,
+                'is_featured' => true,
+                'images' => ['produk/kaos-rawat-cipta-hitam-detail.jpeg', 'produk/kaos-rawat-cipta-hitam.jpeg'],
+                'variants' => [
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'M - Hitam', 'sku' => 'PNY-BSN-004-M', 'price_adjustment' => 0, 'stock' => 35],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'L - Hitam', 'sku' => 'PNY-BSN-004-L', 'price_adjustment' => 0, 'stock' => 45],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'XL - Hitam', 'sku' => 'PNY-BSN-004-XL', 'price_adjustment' => 5000, 'stock' => 30],
+                ],
+            ],
+            [
+                'category' => 'busana-peci',
+                'name' => 'Kaos Heritage Rawat Cipta — Navy',
+                'slug' => 'kaos-heritage-rawat-cipta-navy',
+                'sku' => 'PNY-BSN-005',
+                'description' => 'Kaos oversized katun premium warna navy dengan ilustrasi arsitektur bersejarah PP. Panyeppen di bagian belakang dan emblem "RAWAT CIPTA" di dada.',
+                'price' => 175000,
+                'discount_price' => 149000,
+                'stock' => 90,
+                'weight' => 290,
+                'sold_count' => 164,
+                'is_featured' => true,
+                'images' => ['produk/kaos-rawat-cipta-navy-detail.jpeg', 'produk/kaos-rawat-cipta-navy.jpeg'],
+                'variants' => [
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'M - Navy', 'sku' => 'PNY-BSN-005-M', 'price_adjustment' => 0, 'stock' => 30],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'L - Navy', 'sku' => 'PNY-BSN-005-L', 'price_adjustment' => 0, 'stock' => 35],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'XL - Navy', 'sku' => 'PNY-BSN-005-XL', 'price_adjustment' => 5000, 'stock' => 25],
+                ],
+            ],
+            [
+                'category' => 'busana-peci',
+                'name' => 'Kaos Heritage Rawat Cipta — Putih Masjid',
+                'slug' => 'kaos-heritage-rawat-cipta-putih',
+                'sku' => 'PNY-BSN-006',
+                'description' => 'Kaos katun putih bersih dengan ilustrasi grafis Masjid & Komplek Pondok Pesantren Panyeppen bernuansa hijau heritage.',
+                'price' => 155000,
+                'discount_price' => 135000,
+                'stock' => 85,
+                'weight' => 260,
+                'sold_count' => 158,
+                'is_featured' => true,
+                'images' => ['produk/kaos-rawat-cipta-putih.jpeg'],
+                'variants' => [
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'M - Putih', 'sku' => 'PNY-BSN-006-M', 'price_adjustment' => 0, 'stock' => 30],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'L - Putih', 'sku' => 'PNY-BSN-006-L', 'price_adjustment' => 0, 'stock' => 35],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'XL - Putih', 'sku' => 'PNY-BSN-006-XL', 'price_adjustment' => 5000, 'stock' => 20],
+                ],
+            ],
+            [
+                'category' => 'busana-peci',
+                'name' => 'Kaos Santri Walking Club — Slate Blue',
+                'slug' => 'kaos-santri-walking-club-blue',
+                'sku' => 'PNY-BSN-007',
+                'description' => 'Kaos kasual edisi komunitas santri & alumni berwarna slate blue dengan sablon ilustrasi kegiatan kebersamaan di bagian belakang.',
+                'price' => 145000,
+                'discount_price' => null,
+                'stock' => 70,
+                'weight' => 260,
+                'sold_count' => 68,
+                'is_featured' => false,
+                'images' => ['produk/kaos-walking-club-depan.jpeg', 'produk/kaos-walking-club-belakang.jpeg'],
+                'variants' => [
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'M - Blue', 'sku' => 'PNY-BSN-007-M', 'price_adjustment' => 0, 'stock' => 25],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'L - Blue', 'sku' => 'PNY-BSN-007-L', 'price_adjustment' => 0, 'stock' => 25],
+                    ['variant_name' => 'Ukuran', 'variant_value' => 'XL - Blue', 'sku' => 'PNY-BSN-007-XL', 'price_adjustment' => 0, 'stock' => 20],
                 ],
             ],
             [
@@ -183,7 +266,7 @@ class DatabaseSeeder extends Seeder
                 'stock' => 60,
                 'weight' => 550,
                 'sold_count' => 63,
-                'is_featured' => true,
+                'is_featured' => false,
                 'variants' => [
                     ['variant_name' => 'Warna', 'variant_value' => 'Deep Green Gold', 'sku' => 'PNY-BSN-003-DGG', 'price_adjustment' => 0, 'stock' => 35],
                     ['variant_name' => 'Warna', 'variant_value' => 'Charcoal Gold', 'sku' => 'PNY-BSN-003-CHG', 'price_adjustment' => 0, 'stock' => 25],
@@ -200,7 +283,7 @@ class DatabaseSeeder extends Seeder
                 'stock' => 150,
                 'weight' => 850,
                 'sold_count' => 145,
-                'is_featured' => true,
+                'is_featured' => false,
                 'variants' => [],
             ],
             [
@@ -227,7 +310,7 @@ class DatabaseSeeder extends Seeder
                 'discount_price' => 45000,
                 'stock' => 240,
                 'weight' => 60,
-                'sold_count' => 210,
+                'sold_count' => 130,
                 'is_featured' => false,
                 'variants' => [],
             ],
@@ -242,7 +325,7 @@ class DatabaseSeeder extends Seeder
                 'stock' => 75,
                 'weight' => 380,
                 'sold_count' => 79,
-                'is_featured' => true,
+                'is_featured' => false,
                 'variants' => [
                     ['variant_name' => 'Warna', 'variant_value' => 'Deep Green', 'sku' => 'PNY-AKS-002-GRN', 'price_adjustment' => 0, 'stock' => 45],
                     ['variant_name' => 'Warna', 'variant_value' => 'Matte Black Gold', 'sku' => 'PNY-AKS-002-BLK', 'price_adjustment' => 0, 'stock' => 30],
@@ -273,7 +356,7 @@ class DatabaseSeeder extends Seeder
                 'stock' => 85,
                 'weight' => 520,
                 'sold_count' => 67,
-                'is_featured' => true,
+                'is_featured' => false,
                 'variants' => [],
             ],
             [
@@ -281,13 +364,14 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Hampers Eksklusif Alumni Milad 2 Abad',
                 'slug' => 'hampers-eksklusif-alumni-milad-2-abad',
                 'sku' => 'PNY-BND-001',
-                'description' => 'Paket hadiah prestisius berisi Buku Sejarah 2 Abad, Sarung Tenun Songket, Pin Lencana Emas, dan Kartu Ucapan Resmi Pengasuh dalam hardbox premium.',
+                'description' => 'Paket hadiah prestisius berisi Kaos Rawat Cipta, Peci Songkok 2 Abad, Buku Sejarah 2 Abad, dan Kartu Ucapan Resmi Pengasuh dalam hardbox premium.',
                 'price' => 525000,
                 'discount_price' => 450000,
                 'stock' => 40,
                 'weight' => 1650,
-                'sold_count' => 48,
+                'sold_count' => 92,
                 'is_featured' => true,
+                'images' => ['produk/peci-2-abad-rawat-cipta.jpeg', 'produk/kaos-rawat-cipta-putih.jpeg', 'produk/kaos-rawat-cipta-navy.jpeg'],
                 'variants' => [
                     ['variant_name' => 'Tipe Paket', 'variant_value' => 'Standard Hardbox', 'sku' => 'PNY-BND-001-STD', 'price_adjustment' => 0, 'stock' => 25],
                     ['variant_name' => 'Tipe Paket', 'variant_value' => 'VIP + Plakat Jati', 'sku' => 'PNY-BND-001-VIP', 'price_adjustment' => 175000, 'stock' => 15],
@@ -317,7 +401,17 @@ class DatabaseSeeder extends Seeder
                 ]
             );
 
-            if ($product->images()->count() === 0) {
+            if (! empty($item['images'])) {
+                $product->images()->delete();
+                foreach ($item['images'] as $idx => $imgPath) {
+                    ProductImage::query()->create([
+                        'product_id' => $product->id,
+                        'image_path' => $imgPath,
+                        'is_primary' => $idx === 0,
+                        'sort_order' => $idx + 1,
+                    ]);
+                }
+            } elseif ($product->images()->count() === 0) {
                 for ($v = 1; $v <= 3; $v++) {
                     $imgPath = HeritageAssetGenerator::generateProductImage(
                         $product->slug,

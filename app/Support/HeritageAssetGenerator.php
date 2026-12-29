@@ -94,6 +94,7 @@ SVG;
         $options = new QROptions([
             'outputType' => QRCode::OUTPUT_MARKUP_SVG,
             'eccLevel' => QRCode::ECC_M,
+            'outputBase64' => false,
             'svgViewBoxSize' => 300,
         ]);
 
