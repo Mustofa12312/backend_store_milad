@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminMediaAndSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_manage_product_images_variants_and_delete_unused_product(): void
+    {
+        Storage::fake('public');
+
+        $category = Category::query()->create([
+            'name' => 'Aksesori',
+            'slug' => 'aksesori',
+            'is_active' => true,
+        ]);
+
+        $admin = User::factory()->create(['role' => UserRole::ADMIN_PRODUK, 'is_active' => true]);
+
+        $createRes = $this->actingAs($admin, 'sanctum')->postJson('/api/v1/admin/products', [
+            'category_id' => $category->id,
+            'name' => 'Tumbler Edisi 2 Abad',
+            'sku' => 'PNY-TMB-99',
+            'description' => 'Tumbler stainless',
+            'price' => 120000,
+            'stock' => 0,
+            'is_active' => true,
+        ])->assertCreated();
+
+        $productId = $createRes->json('data.id');
+        $initialImageId = $createRes->json('data.images.0.id');
+
+        // Upload new product image
+        $imgFile = UploadedFile::fake()->image('tumbler.jpg', 600, 600);
+        $uploadRes = $this->actingAs($admin, 'sanctum')->postJson("/api/v1/admin/products/{$productId}/images", [
+            'image' => $imgFile,
+            'is_primary' => true,
+        ])->assertCreated();
+
+        $newImageId = collect($uploadRes->json('data.images'))->last()['id'];
+        $this->assertNotEquals($initialImageId, $newImageId);
+
+        // Switch primary back & delete second image
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/products/{$productId}/images/{$initialImageId}/primary")
+            ->assertOk();
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/products/{$productId}/images/{$newImageId}")
+            ->assertOk();
+
+        // Add variant and ensure parent stock syncs
+        $varRes = $this->actingAs($admin, 'sanctum')->postJson("/api/v1/admin/products/{$productId}/variants", [
+            'variant_name' => 'Warna',
+            'variant_value' => 'Deep Green',
+            'sku' => 'PNY-TMB-99-GRN',
+            'price_adjustment' => 0,
+            'stock' => 15,
+        ])->assertCreated();
+
+        $this->assertSame(15, Product::query()->findOrFail($productId)->stock);
+        $variantId = $varRes->json('data.variants.0.id');
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/v1/admin/products/{$productId}/variants/{$variantId}", ['stock' => 25])
+            ->assertOk();
+        $this->assertSame(25, Product::query()->findOrFail($productId)->stock);
+
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/products/{$productId}/variants/{$variantId}")
+            ->assertOk();
+
+        // Delete unused product
+        $this->actingAs($admin, 'sanctum')
+            ->deleteJson("/api/v1/admin/products/{$productId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('products', ['id' => $productId]);
+    }
+
+    public function test_admin_can_upload_category_image_and_qris_image_and_panel_path_is_separate(): void
+    {
+        Storage::fake('public');
+
+        $adminProduk = User::factory()->create(['role' => UserRole::ADMIN_PRODUK, 'is_active' => true]);
+        $superAdmin = User::factory()->create(['role' => UserRole::SUPER_ADMIN, 'is_active' => true]);
+
+        $catRes = $this->actingAs($adminProduk, 'sanctum')->postJson('/api/v1/admin/categories', [
+            'name' => 'Dekorasi',
+            'sort_order' => 5,
+            'is_active' => true,
+        ])->assertCreated();
+
+        $catId = $catRes->json('data.id');
+        $this->assertNotEmpty($catRes->json('data.image'));
+
+        $catImg = UploadedFile::fake()->image('dekorasi.png', 400, 400);
+        $this->actingAs($adminProduk, 'sanctum')
+            ->postJson("/api/v1/admin/categories/{$catId}/image", ['image' => $catImg])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $qrisImg = UploadedFile::fake()->image('qris-panitia.png', 500, 500);
+        $qrisRes = $this->actingAs($superAdmin, 'sanctum')
+            ->postJson('/api/v1/admin/settings/qris-image', ['qris_image' => $qrisImg])
+            ->assertOk();
+
+        $qrisUrl = $qrisRes->json('data.qris_image_url');
+        $this->assertNotEmpty($qrisUrl);
+
+        $this->getJson('/api/v1/store-config')
+            ->assertOk()
+            ->assertJsonPath('data.qris_image_url', $qrisUrl);
+
+        // Filament moved to /panel so /admin is dedicated to React Admin SPA
+        $this->get('/panel/login')->assertOk();
+    }
+}
