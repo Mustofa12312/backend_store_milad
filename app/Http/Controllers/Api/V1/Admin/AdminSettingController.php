@@ -24,6 +24,9 @@ class AdminSettingController extends Controller
             'payment_expiry_hours',
             'order_tracking_enabled',
             'whatsapp_checkout_enabled',
+            'promo_banner_enabled',
+            'promo_banner_label',
+            'promo_banner_text',
             'qris_merchant_name',
             'bank_accounts',
             'po_default_dp_percentage',
@@ -42,6 +45,16 @@ class AdminSettingController extends Controller
             Setting::getValue('whatsapp_checkout_enabled', '1'),
             FILTER_VALIDATE_BOOLEAN
         );
+        $data['promo_banner_enabled'] = filter_var(
+            Setting::getValue('promo_banner_enabled', '1'),
+            FILTER_VALIDATE_BOOLEAN
+        );
+        if ($data['promo_banner_label'] === '') {
+            $data['promo_banner_label'] = 'MILAD 2 ABAD (1826–2026)';
+        }
+        if ($data['promo_banner_text'] === '') {
+            $data['promo_banner_text'] = 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%';
+        }
         $qrisPath = Setting::getValue('qris_image_path');
         $data['qris_image_url'] = $qrisPath ? Storage::disk('public')->url($qrisPath) : null;
 
@@ -64,6 +77,9 @@ class AdminSettingController extends Controller
             'payment_expiry_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168'],
             'order_tracking_enabled' => ['sometimes', 'boolean'],
             'whatsapp_checkout_enabled' => ['sometimes', 'boolean'],
+            'promo_banner_enabled' => ['sometimes', 'boolean'],
+            'promo_banner_label' => ['nullable', 'string', 'max:100'],
+            'promo_banner_text' => ['nullable', 'string', 'max:255'],
             'qris_merchant_name' => ['nullable', 'string', 'max:180'],
             'bank_accounts' => ['sometimes', 'required', 'string'],
             'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
@@ -77,6 +93,9 @@ class AdminSettingController extends Controller
             'store_email' => 'general',
             'store_address' => 'general',
             'order_tracking_enabled' => 'general',
+            'promo_banner_enabled' => 'general',
+            'promo_banner_label' => 'general',
+            'promo_banner_text' => 'general',
             'whatsapp_checkout_enabled' => 'payment',
             'pickup_location_info' => 'fulfillment',
             'shipping_flat_rate' => 'fulfillment',
@@ -88,7 +107,7 @@ class AdminSettingController extends Controller
         ];
 
         foreach ($validated as $key => $value) {
-            $storedValue = in_array($key, ['order_tracking_enabled', 'whatsapp_checkout_enabled'], true)
+            $storedValue = in_array($key, ['order_tracking_enabled', 'whatsapp_checkout_enabled', 'promo_banner_enabled'], true)
                 ? ($value ? '1' : '0')
                 : (string) ($value ?? '');
             Setting::setValue($key, $storedValue, $groups[$key] ?? 'general');

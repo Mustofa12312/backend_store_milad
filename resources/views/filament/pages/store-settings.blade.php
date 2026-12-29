@@ -36,6 +36,19 @@
                         <input type="checkbox" wire:model="whatsapp_checkout_enabled" class="rounded border-gray-300" />
                         <span>Aktifkan Opsi Beli Lewat WhatsApp Panitia</span>
                     </label>
+                    <br>
+                    <label class="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                        <input type="checkbox" wire:model="promo_banner_enabled" class="rounded border-gray-300" />
+                        <span>Aktifkan Banner Pengumuman Promo di Atas Website</span>
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Label Banner Promo</label>
+                    <input type="text" wire:model="promo_banner_label" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">Teks Banner Promo</label>
+                    <input type="text" wire:model="promo_banner_text" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
                 </div>
             </div>
         </x-filament::section>

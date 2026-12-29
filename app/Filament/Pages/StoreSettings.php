@@ -51,6 +51,12 @@ class StoreSettings extends Page
 
     public bool $whatsapp_checkout_enabled = true;
 
+    public bool $promo_banner_enabled = true;
+
+    public string $promo_banner_label = 'MILAD 2 ABAD (1826–2026)';
+
+    public string $promo_banner_text = 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%';
+
     public static function canAccess(): bool
     {
         return auth()->user()?->hasRole([UserRole::SUPER_ADMIN]) ?? false;
@@ -72,6 +78,9 @@ class StoreSettings extends Page
         $this->po_terms = (string) Setting::getValue('po_terms', '');
         $this->order_tracking_enabled = filter_var(Setting::getValue('order_tracking_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
         $this->whatsapp_checkout_enabled = filter_var(Setting::getValue('whatsapp_checkout_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        $this->promo_banner_enabled = filter_var(Setting::getValue('promo_banner_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
+        $this->promo_banner_label = (string) Setting::getValue('promo_banner_label', 'MILAD 2 ABAD (1826–2026)');
+        $this->promo_banner_text = (string) Setting::getValue('promo_banner_text', 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%');
     }
 
     public function save(): void
@@ -90,6 +99,9 @@ class StoreSettings extends Page
         Setting::setValue('po_terms', $this->po_terms, 'procurement');
         Setting::setValue('order_tracking_enabled', $this->order_tracking_enabled ? '1' : '0', 'general');
         Setting::setValue('whatsapp_checkout_enabled', $this->whatsapp_checkout_enabled ? '1' : '0', 'payment');
+        Setting::setValue('promo_banner_enabled', $this->promo_banner_enabled ? '1' : '0', 'general');
+        Setting::setValue('promo_banner_label', $this->promo_banner_label, 'general');
+        Setting::setValue('promo_banner_text', $this->promo_banner_text, 'general');
 
         Cache::forget('public_store_config');
 

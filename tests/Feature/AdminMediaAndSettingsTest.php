@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DiscountType;
 use App\Enums\UserRole;
 use App\Models\Category;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -224,5 +226,54 @@ class AdminMediaAndSettingsTest extends TestCase
             'payment_method' => 'whatsapp',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
         ])->assertStatus(422)->assertJsonValidationErrors(['payment_method']);
+    }
+
+    public function test_promo_banner_and_coupon_can_be_toggled_off_and_on(): void
+    {
+        $superAdmin = User::factory()->create(['role' => UserRole::SUPER_ADMIN, 'is_active' => true]);
+
+        $coupon = Coupon::query()->create([
+            'code' => 'MILAD2ABAD',
+            'description' => 'Diskon 10%',
+            'discount_type' => DiscountType::PERCENTAGE,
+            'discount_value' => 10,
+            'minimum_purchase' => 100000,
+            'maximum_discount' => 50000,
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        // Coupon valid initially
+        $this->postJson('/api/v1/coupons/validate', [
+            'code' => 'MILAD2ABAD',
+            'subtotal' => 200000,
+        ])->assertOk();
+
+        // Turn off coupon via admin API
+        $this->actingAs($superAdmin, 'sanctum')
+            ->patchJson("/api/v1/admin/coupons/{$coupon->id}", ['is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+
+        // Disabled coupon is rejected at checkout validation
+        $this->postJson('/api/v1/coupons/validate', [
+            'code' => 'MILAD2ABAD',
+            'subtotal' => 200000,
+        ])->assertStatus(422);
+
+        // Toggle promo banner off & customize text
+        $this->actingAs($superAdmin, 'sanctum')
+            ->patchJson('/api/v1/admin/settings', [
+                'promo_banner_enabled' => false,
+                'promo_banner_label' => 'PROMO SPESIAL',
+                'promo_banner_text' => 'Gratis ongkir alumni',
+            ])->assertOk();
+
+        $this->getJson('/api/v1/store-config')
+            ->assertOk()
+            ->assertJsonPath('data.promo_banner_enabled', false)
+            ->assertJsonPath('data.promo_banner_label', 'PROMO SPESIAL')
+            ->assertJsonPath('data.promo_banner_text', 'Gratis ongkir alumni');
     }
 }
