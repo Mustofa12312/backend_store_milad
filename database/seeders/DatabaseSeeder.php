@@ -89,6 +89,7 @@ class DatabaseSeeder extends Seeder
             ['key' => 'pickup_location_info', 'value' => 'Stand Resmi Suvenir Milad 2 Abad — Halaman Gedung Utama PP. Panyeppen (08.00 – 20.00 WIB)', 'group' => 'fulfillment'],
             ['key' => 'shipping_flat_rate', 'value' => '25000', 'group' => 'fulfillment'],
             ['key' => 'order_tracking_enabled', 'value' => '1', 'group' => 'general'],
+            ['key' => 'whatsapp_checkout_enabled', 'value' => '1', 'group' => 'payment'],
             ['key' => 'payment_expiry_hours', 'value' => '24', 'group' => 'payment'],
             ['key' => 'bank_accounts', 'value' => json_encode([
                 [

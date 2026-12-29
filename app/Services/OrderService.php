@@ -225,6 +225,14 @@ class OrderService
             }
 
             $paymentMethod = PaymentMethod::from($data['payment_method'] ?? PaymentMethod::BANK_TRANSFER->value);
+            if (
+                $paymentMethod === PaymentMethod::WHATSAPP
+                && ! filter_var(Setting::getValue('whatsapp_checkout_enabled', '1'), FILTER_VALIDATE_BOOLEAN)
+            ) {
+                throw ValidationException::withMessages([
+                    'payment_method' => ['Pembelian melalui WhatsApp sedang dinonaktifkan sementara oleh pengelola toko.'],
+                ]);
+            }
             $payment = Payment::query()->create([
                 'order_id' => $order->id,
                 'payment_method' => $paymentMethod,

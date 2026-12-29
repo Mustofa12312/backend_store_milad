@@ -27,6 +27,7 @@ class StoreConfigController extends Controller
                 'shipping_flat_rate' => (float) Setting::getValue('shipping_flat_rate', 25000),
                 'payment_expiry_hours' => (int) Setting::getValue('payment_expiry_hours', 24),
                 'order_tracking_enabled' => filter_var(Setting::getValue('order_tracking_enabled', '1'), FILTER_VALIDATE_BOOLEAN),
+                'whatsapp_checkout_enabled' => filter_var(Setting::getValue('whatsapp_checkout_enabled', '1'), FILTER_VALIDATE_BOOLEAN),
                 'bank_accounts' => is_array($bankAccounts) ? $bankAccounts : [],
                 'qris_merchant_name' => Setting::getValue('qris_merchant_name', 'Panyeppen Heritage Store'),
                 'qris_image_url' => $qrisPath ? Storage::disk('public')->url($qrisPath) : null,

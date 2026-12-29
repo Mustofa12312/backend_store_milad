@@ -23,6 +23,7 @@ class AdminSettingController extends Controller
             'shipping_flat_rate',
             'payment_expiry_hours',
             'order_tracking_enabled',
+            'whatsapp_checkout_enabled',
             'qris_merchant_name',
             'bank_accounts',
             'po_default_dp_percentage',
@@ -35,6 +36,10 @@ class AdminSettingController extends Controller
         }
         $data['order_tracking_enabled'] = filter_var(
             Setting::getValue('order_tracking_enabled', '1'),
+            FILTER_VALIDATE_BOOLEAN
+        );
+        $data['whatsapp_checkout_enabled'] = filter_var(
+            Setting::getValue('whatsapp_checkout_enabled', '1'),
             FILTER_VALIDATE_BOOLEAN
         );
         $qrisPath = Setting::getValue('qris_image_path');
@@ -58,6 +63,7 @@ class AdminSettingController extends Controller
             'shipping_flat_rate' => ['sometimes', 'required', 'numeric', 'min:0'],
             'payment_expiry_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168'],
             'order_tracking_enabled' => ['sometimes', 'boolean'],
+            'whatsapp_checkout_enabled' => ['sometimes', 'boolean'],
             'qris_merchant_name' => ['nullable', 'string', 'max:180'],
             'bank_accounts' => ['sometimes', 'required', 'string'],
             'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
@@ -71,6 +77,7 @@ class AdminSettingController extends Controller
             'store_email' => 'general',
             'store_address' => 'general',
             'order_tracking_enabled' => 'general',
+            'whatsapp_checkout_enabled' => 'payment',
             'pickup_location_info' => 'fulfillment',
             'shipping_flat_rate' => 'fulfillment',
             'payment_expiry_hours' => 'payment',
@@ -81,7 +88,7 @@ class AdminSettingController extends Controller
         ];
 
         foreach ($validated as $key => $value) {
-            $storedValue = $key === 'order_tracking_enabled'
+            $storedValue = in_array($key, ['order_tracking_enabled', 'whatsapp_checkout_enabled'], true)
                 ? ($value ? '1' : '0')
                 : (string) ($value ?? '');
             Setting::setValue($key, $storedValue, $groups[$key] ?? 'general');

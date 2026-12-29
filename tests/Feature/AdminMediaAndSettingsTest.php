@@ -181,4 +181,48 @@ class AdminMediaAndSettingsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.order_number', $orderNumber);
     }
+
+    public function test_whatsapp_checkout_and_super_admin_toggle(): void
+    {
+        $category = Category::query()->create(['name' => 'Busana', 'slug' => 'busana-wa', 'is_active' => true]);
+        $product = Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Peci WhatsApp',
+            'slug' => 'peci-whatsapp',
+            'sku' => 'PEC-WA-1',
+            'description' => 'Peci resmi',
+            'price' => 125000,
+            'stock' => 10,
+            'is_active' => true,
+        ]);
+
+        // Enabled by default
+        $res = $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Hasan', 'phone' => '081234567890'],
+            'fulfillment_method' => 'pickup',
+            'payment_method' => 'whatsapp',
+            'items' => [['product_id' => $product->id, 'quantity' => 2]],
+        ])->assertCreated()
+            ->assertJsonPath('data.order.payment.payment_method', 'whatsapp');
+
+        $this->assertSame(2, $product->fresh()->reserved_stock);
+        $this->assertNotEmpty($res->json('data.order_number'));
+
+        // Super admin disables whatsapp checkout
+        $superAdmin = User::factory()->create(['role' => UserRole::SUPER_ADMIN, 'is_active' => true]);
+        $this->actingAs($superAdmin, 'sanctum')
+            ->patchJson('/api/v1/admin/settings', ['whatsapp_checkout_enabled' => false])
+            ->assertOk();
+
+        $this->getJson('/api/v1/store-config')
+            ->assertOk()
+            ->assertJsonPath('data.whatsapp_checkout_enabled', false);
+
+        $this->postJson('/api/v1/checkout', [
+            'customer' => ['name' => 'Umar', 'phone' => '081234567891'],
+            'fulfillment_method' => 'pickup',
+            'payment_method' => 'whatsapp',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertStatus(422)->assertJsonValidationErrors(['payment_method']);
+    }
 }
