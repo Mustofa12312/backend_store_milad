@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+
+class StoreConfigController extends Controller
+{
+    public function __invoke(): JsonResponse
+    {
+        $config = Cache::remember('public_store_config', 300, function () {
+            $qrisPath = Setting::getValue('qris_image_path');
+            $bankAccountsJson = Setting::getValue('bank_accounts', '[]');
+            $bankAccounts = json_decode((string) $bankAccountsJson, true);
+
+            return [
+                'store_name' => Setting::getValue('store_name', 'Panyeppen Heritage Store'),
+                'store_tagline' => Setting::getValue('store_tagline', 'Celebrating Two Centuries of Heritage.'),
+                'store_whatsapp' => Setting::getValue('store_whatsapp', '6281234567890'),
+                'store_email' => Setting::getValue('store_email', 'store@panyeppen.com'),
+                'store_address' => Setting::getValue('store_address', ''),
+                'pickup_location_info' => Setting::getValue('pickup_location_info', ''),
+                'shipping_flat_rate' => (float) Setting::getValue('shipping_flat_rate', 25000),
+                'payment_expiry_hours' => (int) Setting::getValue('payment_expiry_hours', 24),
+                'bank_accounts' => is_array($bankAccounts) ? $bankAccounts : [],
+                'qris_merchant_name' => Setting::getValue('qris_merchant_name', 'Panyeppen Heritage Store'),
+                'qris_image_url' => $qrisPath ? Storage::disk('public')->url($qrisPath) : null,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $config,
+        ]);
+    }
+}
