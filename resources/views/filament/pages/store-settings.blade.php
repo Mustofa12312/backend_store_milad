@@ -70,7 +70,7 @@
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                     <label class="block text-sm font-medium mb-1">Tarif Ongkir Flat (Rp)</label>
-                    <input type="number" wire:model="shipping_flat_rate" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
+                    <input type="text" inputmode="numeric" x-data x-mask:dynamic="{{ \App\Support\Rupiah::MASK }}" wire:model="shipping_flat_rate" class="w-full rounded-lg border-gray-300 dark:bg-gray-800" />
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1">Batas Waktu Pembayaran (Jam)</label>

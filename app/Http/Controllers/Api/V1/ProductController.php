@@ -52,12 +52,12 @@ class ProductController extends Controller
 
         if ($request->filled('min_price')) {
             $minPrice = (float) $request->query('min_price');
-            $query->whereRaw('COALESCE(NULLIF(discount_price, 0), price) >= ?', [$minPrice]);
+            $query->whereRaw('COALESCE(NULLIF(discount_price, 0), price) >= CAST(? AS DECIMAL(15,2))', [$minPrice]);
         }
 
         if ($request->filled('max_price')) {
             $maxPrice = (float) $request->query('max_price');
-            $query->whereRaw('COALESCE(NULLIF(discount_price, 0), price) <= ?', [$maxPrice]);
+            $query->whereRaw('COALESCE(NULLIF(discount_price, 0), price) <= CAST(? AS DECIMAL(15,2))', [$maxPrice]);
         }
 
         $query = match ($request->query('sort', 'latest')) {

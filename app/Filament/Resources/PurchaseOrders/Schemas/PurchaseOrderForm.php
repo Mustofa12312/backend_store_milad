@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PurchaseOrders\Schemas;
 use App\Enums\PurchaseOrderPaymentScheme;
 use App\Enums\PurchaseOrderPaymentStatus;
 use App\Enums\PurchaseOrderStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Setting;
@@ -83,26 +84,19 @@ class PurchaseOrderForm
                             ->default(fn () => (int) Setting::getValue('po_default_dp_percentage', 50))
                             ->suffix('%')
                             ->visible(fn (callable $get) => $get('payment_scheme') === PurchaseOrderPaymentScheme::DP->value),
-                        TextInput::make('dp_amount')
+                        MoneyInput::make('dp_amount')
                             ->label('Nominal DP (Otomatis)')
-                            ->prefix('Rp')
                             ->disabled()
                             ->dehydrated(false),
-                        TextInput::make('discount_total')
+                        MoneyInput::make('discount_total')
                             ->label('Diskon Supplier (Rp)')
-                            ->numeric()
-                            ->default(0)
-                            ->prefix('Rp'),
-                        TextInput::make('tax_total')
+                            ->default(0),
+                        MoneyInput::make('tax_total')
                             ->label('Pajak (Rp)')
-                            ->numeric()
-                            ->default(0)
-                            ->prefix('Rp'),
-                        TextInput::make('shipping_cost')
+                            ->default(0),
+                        MoneyInput::make('shipping_cost')
                             ->label('Ongkos Kirim (Rp)')
-                            ->numeric()
-                            ->default(0)
-                            ->prefix('Rp'),
+                            ->default(0),
                     ]),
 
                 Section::make('Daftar Barang yang Dipesan')
@@ -166,11 +160,9 @@ class PurchaseOrderForm
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(fn ($state, callable $get, callable $set) => $set('subtotal', round((int) $state * (float) $get('unit_cost'), 2)))
                                     ->required(),
-                                TextInput::make('unit_cost')
+                                MoneyInput::make('unit_cost')
                                     ->label('Harga Beli Satuan (Rp)')
-                                    ->numeric()
                                     ->minValue(0)
-                                    ->prefix('Rp')
                                     ->live(onBlur: true)
                                     ->afterStateUpdated(fn ($state, callable $get, callable $set) => $set('subtotal', round((int) $get('quantity_ordered') * (float) $state, 2)))
                                     ->required(),
@@ -180,10 +172,8 @@ class PurchaseOrderForm
                                     ->default(0)
                                     ->disabled()
                                     ->dehydrated(false),
-                                TextInput::make('subtotal')
+                                MoneyInput::make('subtotal')
                                     ->label('Subtotal (Rp)')
-                                    ->numeric()
-                                    ->prefix('Rp')
                                     ->default(0)
                                     ->disabled()
                                     ->dehydrated(true),

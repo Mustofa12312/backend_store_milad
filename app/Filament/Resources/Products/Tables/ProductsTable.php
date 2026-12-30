@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products\Tables;
 use App\Enums\InventoryTransactionType;
 use App\Enums\PurchaseOrderPaymentScheme;
 use App\Enums\PurchaseOrderStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Setting;
@@ -139,11 +140,9 @@ class ProductsTable
                             ->minValue(1)
                             ->default(50)
                             ->required(),
-                        TextInput::make('unit_cost')
+                        MoneyInput::make('unit_cost')
                             ->label('Harga Beli Satuan (Rp)')
-                            ->numeric()
                             ->default((float) $record->price)
-                            ->prefix('Rp')
                             ->required(),
                         Select::make('payment_scheme')
                             ->label('Skema Pembayaran')

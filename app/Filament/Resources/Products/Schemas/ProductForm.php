@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Forms\MoneyInput;
 use App\Models\ProductVariant;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -51,17 +52,14 @@ class ProductForm
                     ]),
 
                 Section::make('Harga, Stok & Status')
-                    ->columns(3)
+                    // Fewer columns on smaller screens so a full price stays readable.
+                    ->columns(['default' => 1, 'xl' => 2, '2xl' => 3])
                     ->schema([
-                        TextInput::make('price')
+                        MoneyInput::make('price')
                             ->label('Harga Normal (Rp)')
-                            ->required()
-                            ->numeric()
-                            ->prefix('Rp'),
-                        TextInput::make('discount_price')
+                            ->required(),
+                        MoneyInput::make('discount_price')
                             ->label('Harga Diskon (Rp)')
-                            ->numeric()
-                            ->prefix('Rp')
                             ->lt('price'),
                         TextInput::make('weight')
                             ->label('Berat (gram)')
@@ -157,9 +155,8 @@ class ProductForm
                                     ->label('SKU Varian')
                                     ->required()
                                     ->unique(ignoreRecord: true),
-                                TextInput::make('price_adjustment')
+                                MoneyInput::make('price_adjustment')
                                     ->label('Selisih Harga (Rp)')
-                                    ->numeric()
                                     ->default(0),
                                 TextInput::make('stock')
                                     ->label('Stok Varian')

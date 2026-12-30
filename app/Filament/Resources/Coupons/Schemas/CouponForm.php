@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\Coupons\Schemas;
 
 use App\Enums\DiscountType;
+use App\Filament\Forms\MoneyInput;
+use App\Support\Rupiah;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
+use Filament\Support\RawJs;
 
 class CouponForm
 {
@@ -29,9 +32,12 @@ class CouponForm
                     ->label('Tipe Diskon')
                     ->options(DiscountType::options())
                     ->required(),
-                TextInput::make('discount_value')
+                MoneyInput::make('discount_value')
                     ->label('Nilai Diskon')
-                    ->numeric()
+                    ->prefix(null)
+                    ->helperText('Persen (maks. 100) atau rupiah, sesuai tipe diskon.')
+                    // Only rupiah gets separators; the type is read in the browser so switching it applies at once.
+                    ->mask(RawJs::make("\$wire.data?.discount_type === 'fixed' ? ".Rupiah::MASK.' : $input'))
                     ->minValue(1)
                     ->maxValue(function (callable $get) {
                         $type = $get('discount_type');
@@ -40,14 +46,12 @@ class CouponForm
                         return $type === DiscountType::PERCENTAGE ? 100 : null;
                     })
                     ->required(),
-                TextInput::make('minimum_purchase')
+                MoneyInput::make('minimum_purchase')
                     ->label('Minimum Pembelian (Rp)')
-                    ->numeric()
                     ->default(0)
                     ->required(),
-                TextInput::make('maximum_discount')
-                    ->label('Maksimum Diskon (Rp)')
-                    ->numeric(),
+                MoneyInput::make('maximum_discount')
+                    ->label('Maksimum Diskon (Rp)'),
                 TextInput::make('usage_limit')
                     ->label('Batas Penggunaan')
                     ->numeric(),

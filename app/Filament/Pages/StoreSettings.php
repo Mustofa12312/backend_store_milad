@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\UserRole;
 use App\Models\Setting;
+use App\Support\Rupiah;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -72,7 +73,7 @@ class StoreSettings extends Page
         $this->store_email = (string) Setting::getValue('store_email', '');
         $this->store_address = (string) Setting::getValue('store_address', '');
         $this->pickup_location_info = (string) Setting::getValue('pickup_location_info', '');
-        $this->shipping_flat_rate = (string) Setting::getValue('shipping_flat_rate', '0');
+        $this->shipping_flat_rate = (string) Rupiah::format(Setting::getValue('shipping_flat_rate', '0'));
         $this->payment_expiry_hours = (string) Setting::getValue('payment_expiry_hours', '24');
         $this->qris_merchant_name = (string) Setting::getValue('qris_merchant_name', '');
         $this->bank_accounts_json = (string) Setting::getValue('bank_accounts', '[]');
@@ -84,6 +85,14 @@ class StoreSettings extends Page
         $this->promo_banner_enabled = filter_var(Setting::getValue('promo_banner_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
         $this->promo_banner_label = (string) Setting::getValue('promo_banner_label', '');
         $this->promo_banner_text = (string) Setting::getValue('promo_banner_text', '');
+    }
+
+    /** The field shows 25.000, the rules need 25000. */
+    protected function prepareForValidation($attributes): array
+    {
+        $attributes['shipping_flat_rate'] = Rupiah::parse($attributes['shipping_flat_rate'] ?? null);
+
+        return parent::prepareForValidation($attributes);
     }
 
     public function save(): void
@@ -104,7 +113,7 @@ class StoreSettings extends Page
         Setting::setValue('store_email', $this->store_email, 'general');
         Setting::setValue('store_address', $this->store_address, 'general');
         Setting::setValue('pickup_location_info', $this->pickup_location_info, 'fulfillment');
-        Setting::setValue('shipping_flat_rate', $this->shipping_flat_rate, 'fulfillment');
+        Setting::setValue('shipping_flat_rate', (string) Rupiah::parse($this->shipping_flat_rate), 'fulfillment');
         Setting::setValue('payment_expiry_hours', $this->payment_expiry_hours, 'payment');
         Setting::setValue('qris_merchant_name', $this->qris_merchant_name, 'payment');
         Setting::setValue('bank_accounts', $this->bank_accounts_json, 'payment');

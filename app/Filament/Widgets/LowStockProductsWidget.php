@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\PurchaseOrderPaymentScheme;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\UserRole;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\Supplier;
@@ -69,12 +70,10 @@ class LowStockProductsWidget extends TableWidget
                             ->minValue(1)
                             ->default(50)
                             ->required(),
-                        TextInput::make('unit_cost')
+                        MoneyInput::make('unit_cost')
                             ->label('Harga Beli Satuan (Rp)')
-                            ->numeric()
                             ->minValue(0)
                             ->default((float) $record->price)
-                            ->prefix('Rp')
                             ->required(),
                         Select::make('payment_scheme')
                             ->label('Skema Pembayaran')

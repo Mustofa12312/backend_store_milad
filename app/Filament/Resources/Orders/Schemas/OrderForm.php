@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders\Schemas;
 use App\Enums\FulfillmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Forms\MoneyInput;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -52,10 +53,10 @@ class OrderForm
                 Section::make('Ringkasan Tagihan')
                     ->columns(4)
                     ->schema([
-                        TextInput::make('subtotal')->prefix('Rp')->disabled(),
-                        TextInput::make('discount_total')->label('Diskon')->prefix('Rp')->disabled(),
-                        TextInput::make('shipping_cost')->label('Ongkir')->prefix('Rp')->disabled(),
-                        TextInput::make('grand_total')->label('Total Tagihan')->prefix('Rp')->disabled(),
+                        MoneyInput::make('subtotal')->disabled(),
+                        MoneyInput::make('discount_total')->label('Diskon')->disabled(),
+                        MoneyInput::make('shipping_cost')->label('Ongkir')->disabled(),
+                        MoneyInput::make('grand_total')->label('Total Tagihan')->disabled(),
                     ]),
 
                 Section::make('Item Pesanan')
@@ -69,7 +70,7 @@ class OrderForm
                                 TextInput::make('product_name')->label('Produk')->disabled(),
                                 TextInput::make('sku')->label('SKU')->disabled(),
                                 TextInput::make('quantity')->label('Qty')->disabled(),
-                                TextInput::make('subtotal')->label('Subtotal')->prefix('Rp')->disabled(),
+                                MoneyInput::make('subtotal')->label('Subtotal')->disabled(),
                             ]),
                     ]),
             ]);

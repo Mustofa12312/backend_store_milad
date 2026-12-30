@@ -7,6 +7,7 @@ use App\Enums\PurchaseOrderPaymentStatus;
 use App\Enums\PurchaseOrderPaymentType;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\UserRole;
+use App\Filament\Forms\MoneyInput;
 use App\Models\PurchaseOrder;
 use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
@@ -125,10 +126,8 @@ class PurchaseOrdersTable
                             ])
                             ->default('bank_transfer')
                             ->required(),
-                        TextInput::make('amount')
+                        MoneyInput::make('amount')
                             ->label('Nominal Pembayaran (Rp)')
-                            ->numeric()
-                            ->prefix('Rp')
                             ->default($record->payment_status === PurchaseOrderPaymentStatus::UNPAID && $record->payment_scheme === PurchaseOrderPaymentScheme::DP
                                 ? (float) $record->dp_amount
                                 : $record->remaining_balance)
