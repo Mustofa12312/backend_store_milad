@@ -46,15 +46,9 @@ class AdminSettingController extends Controller
             FILTER_VALIDATE_BOOLEAN
         );
         $data['promo_banner_enabled'] = filter_var(
-            Setting::getValue('promo_banner_enabled', '1'),
+            Setting::getValue('promo_banner_enabled', '0'),
             FILTER_VALIDATE_BOOLEAN
         );
-        if ($data['promo_banner_label'] === '') {
-            $data['promo_banner_label'] = 'MILAD 2 ABAD (1826–2026)';
-        }
-        if ($data['promo_banner_text'] === '') {
-            $data['promo_banner_text'] = 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%';
-        }
         $qrisPath = Setting::getValue('qris_image_path');
         $data['qris_image_url'] = $qrisPath ? Storage::disk('public')->url($qrisPath) : null;
 

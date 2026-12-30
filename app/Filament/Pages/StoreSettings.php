@@ -51,11 +51,11 @@ class StoreSettings extends Page
 
     public bool $whatsapp_checkout_enabled = true;
 
-    public bool $promo_banner_enabled = true;
+    public bool $promo_banner_enabled = false;
 
-    public string $promo_banner_label = 'MILAD 2 ABAD (1826–2026)';
+    public string $promo_banner_label = '';
 
-    public string $promo_banner_text = 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%';
+    public string $promo_banner_text = '';
 
     public static function canAccess(): bool
     {
@@ -66,11 +66,11 @@ class StoreSettings extends Page
     {
         $this->store_name = (string) Setting::getValue('store_name', 'Panyeppen Heritage Store');
         $this->store_tagline = (string) Setting::getValue('store_tagline', 'Celebrating Two Centuries of Heritage.');
-        $this->store_whatsapp = (string) Setting::getValue('store_whatsapp', '6281234567890');
-        $this->store_email = (string) Setting::getValue('store_email', 'store@panyeppen.com');
+        $this->store_whatsapp = (string) Setting::getValue('store_whatsapp', '');
+        $this->store_email = (string) Setting::getValue('store_email', '');
         $this->store_address = (string) Setting::getValue('store_address', '');
         $this->pickup_location_info = (string) Setting::getValue('pickup_location_info', '');
-        $this->shipping_flat_rate = (string) Setting::getValue('shipping_flat_rate', '25000');
+        $this->shipping_flat_rate = (string) Setting::getValue('shipping_flat_rate', '0');
         $this->payment_expiry_hours = (string) Setting::getValue('payment_expiry_hours', '24');
         $this->qris_merchant_name = (string) Setting::getValue('qris_merchant_name', '');
         $this->bank_accounts_json = (string) Setting::getValue('bank_accounts', '[]');
@@ -78,9 +78,9 @@ class StoreSettings extends Page
         $this->po_terms = (string) Setting::getValue('po_terms', '');
         $this->order_tracking_enabled = filter_var(Setting::getValue('order_tracking_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
         $this->whatsapp_checkout_enabled = filter_var(Setting::getValue('whatsapp_checkout_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
-        $this->promo_banner_enabled = filter_var(Setting::getValue('promo_banner_enabled', '1'), FILTER_VALIDATE_BOOLEAN);
-        $this->promo_banner_label = (string) Setting::getValue('promo_banner_label', 'MILAD 2 ABAD (1826–2026)');
-        $this->promo_banner_text = (string) Setting::getValue('promo_banner_text', 'Gunakan kode MILAD2ABAD saat checkout untuk diskon 10%');
+        $this->promo_banner_enabled = filter_var(Setting::getValue('promo_banner_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
+        $this->promo_banner_label = (string) Setting::getValue('promo_banner_label', '');
+        $this->promo_banner_text = (string) Setting::getValue('promo_banner_text', '');
     }
 
     public function save(): void
