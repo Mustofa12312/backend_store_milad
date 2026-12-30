@@ -26,6 +26,8 @@ class Product extends Model
         'weight',
         'sold_count',
         'is_featured',
+        'is_bundle',
+        'bundle_label',
         'is_preorder',
         'preorder_mode',
         'preorder_estimate',
@@ -45,6 +47,7 @@ class Product extends Model
             'weight' => 'integer',
             'sold_count' => 'integer',
             'is_featured' => 'boolean',
+            'is_bundle' => 'boolean',
             'is_preorder' => 'boolean',
             'preorder_quota' => 'integer',
             'preorder_count' => 'integer',
@@ -72,6 +75,13 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class)->where('is_active', true);
     }
 
+    public function bundleItems(): HasMany
+    {
+        return $this->hasMany(ProductBundleItem::class, 'bundle_product_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
     public function inventoryTransactions(): HasMany
     {
         return $this->hasMany(InventoryTransaction::class)->latest();
@@ -90,6 +100,24 @@ class Product extends Model
     public function scopeFeatured(Builder $query): Builder
     {
         return $query->where('is_featured', true);
+    }
+
+    public function scopeBundle(Builder $query): Builder
+    {
+        return $query->where('is_bundle', true);
+    }
+
+    public function getBundleItemsTotalValueAttribute(): float
+    {
+        $items = $this->relationLoaded('bundleItems') ? $this->bundleItems : $this->bundleItems()->get();
+
+        return (float) $items->sum(function (ProductBundleItem $item) {
+            $unit = $item->item_price !== null
+                ? (float) $item->item_price
+                : (float) ($item->itemProduct?->effective_price ?? 0);
+
+            return $unit * max(1, (int) $item->quantity);
+        });
     }
 
     public function getAvailableStockAttribute(): int

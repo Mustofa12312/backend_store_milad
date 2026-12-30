@@ -18,7 +18,7 @@ class ProductController extends Controller
         $query = Product::query()
             ->active()
             ->whereHas('category', fn ($q) => $q->active())
-            ->with(['category', 'images', 'activeVariants']);
+            ->with(['category', 'images', 'activeVariants', 'bundleItems']);
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -30,6 +30,10 @@ class ProductController extends Controller
 
         if ($categorySlug = trim((string) $request->query('category', ''))) {
             $query->whereHas('category', fn ($q) => $q->where('slug', $categorySlug));
+        }
+
+        if ($request->filled('bundle')) {
+            $query->where('is_bundle', $request->boolean('bundle'));
         }
 
         if ($request->boolean('preorder') || $request->query('availability') === 'preorder') {
@@ -83,7 +87,7 @@ class ProductController extends Controller
             ->active()
             ->featured()
             ->whereHas('category', fn ($q) => $q->active())
-            ->with(['category', 'images', 'activeVariants'])
+            ->with(['category', 'images', 'activeVariants', 'bundleItems'])
             ->latest()
             ->limit(8)
             ->get();
@@ -99,7 +103,7 @@ class ProductController extends Controller
         $products = Product::query()
             ->active()
             ->whereHas('category', fn ($q) => $q->active())
-            ->with(['category', 'images', 'activeVariants'])
+            ->with(['category', 'images', 'activeVariants', 'bundleItems'])
             ->orderByDesc('sold_count')
             ->orderByDesc('id')
             ->limit(8)
@@ -116,7 +120,12 @@ class ProductController extends Controller
         $product = Product::query()
             ->active()
             ->where('slug', $slug)
-            ->with(['category', 'images', 'activeVariants'])
+            ->with([
+                'category',
+                'images',
+                'activeVariants',
+                'bundleItems.itemProduct.images',
+            ])
             ->firstOrFail();
 
         return response()->json([
