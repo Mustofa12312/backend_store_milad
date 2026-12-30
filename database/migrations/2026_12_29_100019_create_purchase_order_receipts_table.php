@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('receipt_number', 50)->unique();
             $table->foreignId('purchase_order_id')->constrained('purchase_orders')->cascadeOnDelete();
             $table->foreignId('received_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('received_at');
+            $table->dateTime('received_at');
             $table->string('delivery_note_number', 100)->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();

@@ -18,8 +18,8 @@ return new class extends Migration
             $table->decimal('maximum_discount', 12, 2)->nullable();
             $table->integer('usage_limit')->nullable();
             $table->integer('used_count')->default(0);
-            $table->timestamp('starts_at');
-            $table->timestamp('expires_at');
+            $table->dateTime('starts_at');
+            $table->dateTime('expires_at');
             $table->boolean('is_active')->default(true)->index();
             $table->timestamps();
         });

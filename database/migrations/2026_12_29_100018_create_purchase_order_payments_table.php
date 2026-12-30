@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('payment_type', 30);
             $table->string('payment_method', 30)->default('bank_transfer');
             $table->decimal('amount', 12, 2);
-            $table->timestamp('paid_at');
+            $table->dateTime('paid_at');
             $table->string('reference_number', 100)->nullable();
             $table->string('proof_path')->nullable();
             $table->text('notes')->nullable();
