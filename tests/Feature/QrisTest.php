@@ -93,31 +93,11 @@ class QrisTest extends TestCase
         ]);
     }
 
-    private function readSvg(string $dataUri): string
+    private function readQr(string $dataUri): string
     {
-        // Rebuild a bitmap from the SVG path modules to prove the rendered code scans.
-        $svg = base64_decode(explode(',', $dataUri, 2)[1]);
-        preg_match('/viewBox="0 0 (\d+) \d+"/', $svg, $box);
-        $scale = 8;
-        $size = (int) $box[1] * $scale;
-        $img = imagecreatetruecolor($size, $size);
-        imagefill($img, 0, 0, imagecolorallocate($img, 255, 255, 255));
-        $black = imagecolorallocate($img, 0, 0, 0);
-        preg_match_all('/<path class="([^"]*)" d="([^"]*)"/', $svg, $paths, PREG_SET_ORDER);
-        $this->assertNotEmpty($paths);
-        foreach ($paths as $path) {
-            if (! str_contains(" {$path[1]} ", ' dark ')) {
-                continue;
-            }
-            preg_match_all('/M(\d+) (\d+)/', $path[2], $cells, PREG_SET_ORDER);
-            foreach ($cells as [, $x, $y]) {
-                imagefilledrectangle($img, $x * $scale, $y * $scale, ($x + 1) * $scale - 1, ($y + 1) * $scale - 1, $black);
-            }
-        }
-        ob_start();
-        imagepng($img);
+        $this->assertStringStartsWith('data:image/png;base64,', $dataUri);
 
-        return (string) (new QRCode)->readFromBlob(ob_get_clean());
+        return (string) (new QRCode)->readFromBlob(base64_decode(explode(',', $dataUri, 2)[1]));
     }
 
     public function test_static_payload_becomes_dynamic_with_amount_and_valid_checksum(): void
@@ -169,7 +149,7 @@ class QrisTest extends TestCase
         $order = $this->checkout()->assertCreated()->assertJsonPath('data.order.qris.amount', 175000);
         $this->assertSame(
             $this->payload(['01' => '12', '54' => '175000']),
-            $this->readSvg($order->json('data.order.qris.image'))
+            $this->readQr($order->json('data.order.qris.image'))
         );
 
         $this->patchJson('/api/v1/admin/settings', ['qris_enabled' => false])->assertOk();

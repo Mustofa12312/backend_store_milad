@@ -93,7 +93,7 @@ class QrisService
             return [
                 'amount' => $amount,
                 'merchant_name' => trim(Qris::parseStatic($static)['59'] ?? ''),
-                'image' => $this->renderSvg(Qris::withAmount($static, $amount)),
+                'image' => $this->renderPng(Qris::withAmount($static, $amount)),
             ];
         } catch (Throwable $e) {
             // The order page must still load with the bank transfer instructions.
@@ -145,10 +145,12 @@ class QrisService
         return null;
     }
 
-    private function renderSvg(string $payload): string
+    /** PNG, so buyers on a phone can save it and open it from their banking app's gallery. */
+    private function renderPng(string $payload): string
     {
         return (new QRCode(new QROptions([
-            'outputType' => QRCode::OUTPUT_MARKUP_SVG,
+            'outputType' => QRCode::OUTPUT_IMAGE_PNG,
+            'scale' => 10,
             'eccLevel' => QRCode::ECC_M,
             'outputBase64' => true,
         ])))->render($payload);
