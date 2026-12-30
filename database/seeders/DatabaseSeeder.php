@@ -48,6 +48,8 @@ class DatabaseSeeder extends Seeder
             ['key' => 'bank_accounts', 'value' => '[]', 'group' => 'payment'],
             ['key' => 'qris_merchant_name', 'value' => '', 'group' => 'payment'],
             ['key' => 'qris_image_path', 'value' => '', 'group' => 'payment'],
+            ['key' => 'qris_payload', 'value' => '', 'group' => 'payment'],
+            ['key' => 'qris_enabled', 'value' => '1', 'group' => 'payment'],
             ['key' => 'po_default_dp_percentage', 'value' => '50', 'group' => 'procurement'],
             ['key' => 'po_terms', 'value' => '', 'group' => 'procurement'],
         ];

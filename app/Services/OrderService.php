@@ -27,6 +27,7 @@ class OrderService
     public function __construct(
         private readonly InventoryService $inventoryService,
         private readonly CouponService $couponService,
+        private readonly QrisService $qrisService,
     ) {}
 
     public function createGuestOrder(array $data, ?string $idempotencyKey = null): Order
@@ -253,6 +254,11 @@ class OrderService
             ) {
                 throw ValidationException::withMessages([
                     'payment_method' => ['Pembelian melalui WhatsApp sedang dinonaktifkan sementara oleh pengelola toko.'],
+                ]);
+            }
+            if ($paymentMethod === PaymentMethod::QRIS && ! $this->qrisService->isEnabled()) {
+                throw ValidationException::withMessages([
+                    'payment_method' => ['Pembayaran QRIS sedang tidak tersedia. Silakan pilih metode pembayaran lain.'],
                 ]);
             }
             $payment = Payment::query()->create([

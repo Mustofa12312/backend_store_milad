@@ -46,6 +46,11 @@
                     </label>
                     <br>
                     <label class="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                        <input type="checkbox" wire:model="qris_enabled" class="rounded border-gray-300" />
+                        <span>Aktifkan Pembayaran QRIS (baru tampil ke pembeli setelah gambar QRIS diunggah)</span>
+                    </label>
+                    <br>
+                    <label class="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
                         <input type="checkbox" wire:model="promo_banner_enabled" class="rounded border-gray-300" />
                         <span>Aktifkan Banner Pengumuman Promo di Atas Website</span>
                     </label>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\QrisService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -42,6 +43,8 @@ class OrderTrackingResource extends JsonResource
                 'rejection_reason' => $this->payment->rejection_reason,
                 'verified_at' => $this->payment->verified_at?->timezone($tz)->toIso8601String(),
             ] : null),
+            // Null unless this order can be paid with a dynamic QRIS right now.
+            'qris' => app(QrisService::class)->forOrder($this->resource),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product_id' => $item->product_id,

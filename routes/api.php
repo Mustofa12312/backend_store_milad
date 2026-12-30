@@ -132,6 +132,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/settings', [AdminSettingController::class, 'index']);
             Route::patch('/settings', [AdminSettingController::class, 'update']);
             Route::post('/settings/qris-image', [AdminSettingController::class, 'uploadQrisImage']);
+            Route::put('/settings/qris-payload', [AdminSettingController::class, 'saveQrisPayload']);
             Route::get('/users', [AdminUserController::class, 'index']);
             Route::post('/users', [AdminUserController::class, 'store']);
             Route::patch('/users/{id}', [AdminUserController::class, 'update']);

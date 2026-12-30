@@ -4,16 +4,15 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\QrisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
 
 class StoreConfigController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(QrisService $qris): JsonResponse
     {
-        $config = Cache::remember('public_store_config', 300, function () {
-            $qrisPath = Setting::getValue('qris_image_path');
+        $config = Cache::remember('public_store_config', 300, function () use ($qris) {
             $bankAccountsJson = Setting::getValue('bank_accounts', '[]');
             $bankAccounts = json_decode((string) $bankAccountsJson, true);
 
@@ -33,7 +32,9 @@ class StoreConfigController extends Controller
                 'promo_banner_text' => Setting::getValue('promo_banner_text', ''),
                 'bank_accounts' => is_array($bankAccounts) ? $bankAccounts : [],
                 'qris_merchant_name' => Setting::getValue('qris_merchant_name', ''),
-                'qris_image_url' => $qrisPath ? Storage::disk('public')->url($qrisPath) : null,
+                'qris_enabled' => $qris->isEnabled(),
+                'qris_dynamic' => $qris->isDynamic(),
+                'qris_image_url' => $qris->isEnabled() ? $qris->imageUrl() : null,
             ];
         });
 

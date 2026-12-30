@@ -4,14 +4,16 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\QrisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class AdminSettingController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(QrisService $qris): JsonResponse
     {
         $keys = [
             'store_name',
@@ -49,8 +51,7 @@ class AdminSettingController extends Controller
             Setting::getValue('promo_banner_enabled', '0'),
             FILTER_VALIDATE_BOOLEAN
         );
-        $qrisPath = Setting::getValue('qris_image_path');
-        $data['qris_image_url'] = $qrisPath ? Storage::disk('public')->url($qrisPath) : null;
+        $data = array_merge($data, $qris->adminState());
 
         return response()->json([
             'success' => true,
@@ -58,7 +59,7 @@ class AdminSettingController extends Controller
         ]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(Request $request, QrisService $qris): JsonResponse
     {
         $validated = $request->validate([
             'store_name' => ['sometimes', 'required', 'string', 'max:150'],
@@ -71,6 +72,7 @@ class AdminSettingController extends Controller
             'payment_expiry_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168'],
             'order_tracking_enabled' => ['sometimes', 'boolean'],
             'whatsapp_checkout_enabled' => ['sometimes', 'boolean'],
+            'qris_enabled' => ['sometimes', 'boolean'],
             'promo_banner_enabled' => ['sometimes', 'boolean'],
             'promo_banner_label' => ['nullable', 'string', 'max:100'],
             'promo_banner_text' => ['nullable', 'string', 'max:255'],
@@ -79,6 +81,12 @@ class AdminSettingController extends Controller
             'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
             'po_terms' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        if (! empty($validated['qris_enabled']) && ! $qris->isConfigured()) {
+            throw ValidationException::withMessages([
+                'qris_enabled' => ['Unggah gambar QRIS terlebih dahulu sebelum mengaktifkannya.'],
+            ]);
+        }
 
         $groups = [
             'store_name' => 'general',
@@ -94,6 +102,7 @@ class AdminSettingController extends Controller
             'pickup_location_info' => 'fulfillment',
             'shipping_flat_rate' => 'fulfillment',
             'payment_expiry_hours' => 'payment',
+            'qris_enabled' => 'payment',
             'qris_merchant_name' => 'payment',
             'bank_accounts' => 'payment',
             'po_default_dp_percentage' => 'procurement',
@@ -101,7 +110,7 @@ class AdminSettingController extends Controller
         ];
 
         foreach ($validated as $key => $value) {
-            $storedValue = in_array($key, ['order_tracking_enabled', 'whatsapp_checkout_enabled', 'promo_banner_enabled'], true)
+            $storedValue = in_array($key, ['order_tracking_enabled', 'whatsapp_checkout_enabled', 'qris_enabled', 'promo_banner_enabled'], true)
                 ? ($value ? '1' : '0')
                 : (string) ($value ?? '');
             Setting::setValue($key, $storedValue, $groups[$key] ?? 'general');
@@ -115,7 +124,7 @@ class AdminSettingController extends Controller
         ]);
     }
 
-    public function uploadQrisImage(Request $request): JsonResponse
+    public function uploadQrisImage(Request $request, QrisService $qris): JsonResponse
     {
         $request->validate([
             'qris_image' => [
@@ -127,17 +136,54 @@ class AdminSettingController extends Controller
             ],
         ]);
 
-        $path = $request->file('qris_image')->store('payment', 'public');
-        Setting::setValue('qris_image_path', $path, 'payment');
+        $file = $request->file('qris_image');
+        $payload = $qris->decodeImage($file->getRealPath());
+
+        if ($payload !== null) {
+            $this->savePayloadOrFail($qris, $payload, 'qris_image');
+        } else {
+            // Never keep the previous code: buyers would keep paying the old account.
+            Setting::setValue('qris_payload', '', 'payment');
+        }
+
+        Setting::setValue('qris_image_path', $file->store('payment', 'public'), 'payment');
         Cache::forget('public_store_config');
 
         return response()->json([
             'success' => true,
-            'message' => 'Gambar QRIS berhasil diperbarui.',
+            'message' => $payload !== null
+                ? 'QRIS terbaca. Nominal akan otomatis mengikuti total pesanan.'
+                : 'Gambar QRIS tersimpan, tetapi kodenya tidak terbaca sehingga nominal belum otomatis. Unggah gambar yang lebih jelas atau tempel teks kode QRIS.',
             'data' => [
-                'qris_image_path' => $path,
-                'qris_image_url' => Storage::disk('public')->url($path),
+                'qris_image_path' => Setting::getValue('qris_image_path'),
+                ...$qris->adminState(),
             ],
         ]);
+    }
+
+    /** Fallback for images that cannot be decoded: the admin pastes the QR text. */
+    public function saveQrisPayload(Request $request, QrisService $qris): JsonResponse
+    {
+        $validated = $request->validate([
+            'qris_payload' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $this->savePayloadOrFail($qris, trim($validated['qris_payload']), 'qris_payload');
+        Cache::forget('public_store_config');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kode QRIS tersimpan. Nominal akan otomatis mengikuti total pesanan.',
+            'data' => $qris->adminState(),
+        ]);
+    }
+
+    private function savePayloadOrFail(QrisService $qris, string $payload, string $field): void
+    {
+        try {
+            $qris->savePayload($payload);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages([$field => [$e->getMessage()]]);
+        }
     }
 }

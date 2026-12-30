@@ -12,7 +12,7 @@ enum PaymentMethod: string
     {
         return match ($this) {
             self::BANK_TRANSFER => 'Transfer Bank',
-            self::QRIS => 'QRIS Manual',
+            self::QRIS => 'QRIS',
             self::WHATSAPP => 'WhatsApp Panitia',
         };
     }
