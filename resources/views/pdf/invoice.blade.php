@@ -25,6 +25,11 @@
     <div class="header">
         <table style="width: 100%;">
             <tr>
+                <td style="width: 58px; vertical-align: middle;">
+                    @if(extension_loaded('gd') && file_exists(public_path('icon_logo_pdf.png')))
+                        <img src="{{ public_path('icon_logo_pdf.png') }}" alt="Logo" style="width: 48px; height: 48px;">
+                    @endif
+                </td>
                 <td>
                     <div class="brand">{{ $storeName }}</div>
                     <div class="tagline">Official Souvenir E-Commerce — Milad 2 Abad Panyeppen</div>

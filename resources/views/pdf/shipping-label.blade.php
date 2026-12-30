@@ -19,8 +19,19 @@
 <body>
     <div class="box">
         <div class="header">
-            <div class="title">{{ $storeName }}</div>
-            <div style="font-size: 10px; color: #4B5563;">Milad 2 Abad Pondok Pesantren Panyeppen</div>
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 44px; vertical-align: middle;">
+                        @if(extension_loaded('gd') && file_exists(public_path('icon_logo_pdf.png')))
+                            <img src="{{ public_path('icon_logo_pdf.png') }}" alt="Logo" style="width: 36px; height: 36px;">
+                        @endif
+                    </td>
+                    <td>
+                        <div class="title">{{ $storeName }}</div>
+                        <div style="font-size: 10px; color: #4B5563;">Milad 2 Abad Pondok Pesantren Panyeppen</div>
+                    </td>
+                </tr>
+            </table>
             <div class="order-no">
                 {{ $order->order_number }}
                 @if($order->is_preorder)

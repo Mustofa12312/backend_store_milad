@@ -26,6 +26,11 @@
     <div class="header">
         <table style="width: 100%;">
             <tr>
+                <td style="width: 56px; vertical-align: middle;">
+                    @if(extension_loaded('gd') && file_exists(public_path('icon_logo_pdf.png')))
+                        <img src="{{ public_path('icon_logo_pdf.png') }}" alt="Logo" style="width: 46px; height: 46px;">
+                    @endif
+                </td>
                 <td>
                     <div class="brand">{{ $storeName }}</div>
                     <div class="sub">Dokumen Purchase Order (Pengadaan Barang)</div>

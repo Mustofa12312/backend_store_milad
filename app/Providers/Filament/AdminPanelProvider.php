@@ -32,6 +32,9 @@ class AdminPanelProvider extends PanelProvider
             ->path('panel')
             ->login()
             ->brandName('Panyeppen Heritage Admin')
+            ->brandLogo(asset('icon_logo.png'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('icon_logo.png'))
             ->colors([
                 'primary' => Color::hex('#123B2A'),
                 'amber' => Color::hex('#C5A15B'),
