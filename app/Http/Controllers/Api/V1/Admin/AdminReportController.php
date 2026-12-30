@@ -66,7 +66,9 @@ class AdminReportController extends Controller
             'available_stock' => $p->available_stock,
             'min_stock_threshold' => $p->min_stock_threshold,
             'sold_count' => $p->sold_count,
-            'is_low_stock' => $p->available_stock <= $p->min_stock_threshold,
+            'is_low_stock' => $p->is_active
+                && (! $p->is_preorder || ($p->preorder_mode ?? 'always') === 'when_out_of_stock')
+                && $p->available_stock <= $p->min_stock_threshold,
         ]);
 
         return response()->json([

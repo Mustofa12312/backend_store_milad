@@ -14,6 +14,7 @@ use App\Services\InventoryService;
 use App\Support\HeritageAssetGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -42,7 +43,12 @@ class AdminProductController extends Controller
         }
 
         if ($request->boolean('low_stock')) {
-            $query->whereRaw('(stock - reserved_stock) <= min_stock_threshold');
+            $query->where('is_active', true)
+                ->where(function ($q) {
+                    $q->where('is_preorder', false)
+                        ->orWhere('preorder_mode', 'when_out_of_stock');
+                })
+                ->whereRaw('(stock - reserved_stock) <= min_stock_threshold');
         }
 
         $products = $query->latest()->paginate(min(100, max(1, (int) $request->integer('per_page', 30))));
@@ -136,6 +142,8 @@ class AdminProductController extends Controller
             return $product->load(['category', 'images', 'variants', 'bundleItems.itemProduct']);
         });
 
+        Cache::forget('public_categories');
+
         return response()->json([
             'success' => true,
             'message' => 'Produk berhasil ditambahkan.',
@@ -194,6 +202,8 @@ class AdminProductController extends Controller
             }
         });
 
+        Cache::forget('public_categories');
+
         return response()->json([
             'success' => true,
             'message' => 'Produk berhasil diperbarui.',
@@ -222,6 +232,8 @@ class AdminProductController extends Controller
             }
             $product->delete();
         });
+
+        Cache::forget('public_categories');
 
         return response()->json([
             'success' => true,

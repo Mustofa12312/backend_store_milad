@@ -26,6 +26,11 @@ class AdminDashboardController extends Controller
         $processing = Order::query()->where('order_status', OrderStatus::PROCESSING)->count();
         $totalProducts = Product::query()->count();
         $lowStockProducts = Product::query()
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where('is_preorder', false)
+                    ->orWhere('preorder_mode', 'when_out_of_stock');
+            })
             ->whereRaw('(stock - reserved_stock) <= min_stock_threshold')
             ->count();
         $activePurchaseOrders = PurchaseOrder::query()
