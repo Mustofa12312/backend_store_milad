@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -46,13 +47,18 @@ class DatabaseSeeder extends Seeder
             ['key' => 'whatsapp_checkout_enabled', 'value' => '1', 'group' => 'payment'],
             ['key' => 'payment_expiry_hours', 'value' => '24', 'group' => 'payment'],
             ['key' => 'bank_accounts', 'value' => '[]', 'group' => 'payment'],
-            ['key' => 'qris_merchant_name', 'value' => '', 'group' => 'payment'],
-            ['key' => 'qris_image_path', 'value' => '', 'group' => 'payment'],
-            ['key' => 'qris_payload', 'value' => '', 'group' => 'payment'],
+            ['key' => 'qris_merchant_name', 'value' => 'Milad 2 Abad Panyeppen, P', 'group' => 'payment'],
+            ['key' => 'qris_image_path', 'value' => 'payment/qris-milad-2-abad.jpeg', 'group' => 'payment'],
+            ['key' => 'qris_payload', 'value' => '00020101021126570011ID.DANA.WWW011893600915303854659902090385465990303UMI51440014ID.CO.QRIS.WWW0215ID10266783168720303UMI5204561153033605802ID5925Milad 2 Abad Panyeppen, P6009Pamekasan6105693546304CCAE', 'group' => 'payment'],
             ['key' => 'qris_enabled', 'value' => '1', 'group' => 'payment'],
             ['key' => 'po_default_dp_percentage', 'value' => '50', 'group' => 'procurement'],
             ['key' => 'po_terms', 'value' => '', 'group' => 'procurement'],
         ];
+
+        $qrisSource = public_path('images/qris-milad-2-abad.jpeg');
+        if (file_exists($qrisSource) && Storage::disk('public')->missing('payment/qris-milad-2-abad.jpeg')) {
+            Storage::disk('public')->put('payment/qris-milad-2-abad.jpeg', (string) file_get_contents($qrisSource));
+        }
 
         foreach ($settings as $setting) {
             Setting::query()->firstOrCreate(['key' => $setting['key']], $setting);
