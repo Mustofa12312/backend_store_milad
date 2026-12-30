@@ -6,6 +6,7 @@ use App\Enums\InventoryTransactionType;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryTransaction;
 use App\Models\Product;
+use App\Models\ProductBundleItem;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\PurchaseOrderItem;
@@ -23,7 +24,7 @@ class AdminProductController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Product::query()->with(['category', 'variants', 'images']);
+        $query = Product::query()->with(['category', 'variants', 'images', 'bundleItems.itemProduct']);
 
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
@@ -34,6 +35,10 @@ class AdminProductController extends Controller
 
         if ($request->filled('category_id')) {
             $query->where('category_id', (int) $request->query('category_id'));
+        }
+
+        if ($request->filled('is_bundle')) {
+            $query->where('is_bundle', $request->boolean('is_bundle'));
         }
 
         if ($request->boolean('low_stock')) {
@@ -68,6 +73,15 @@ class AdminProductController extends Controller
             'min_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
+            'is_bundle' => ['boolean'],
+            'bundle_label' => ['nullable', 'string', 'max:60'],
+            'bundle_items' => ['nullable', 'array'],
+            'bundle_items.*.item_product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'bundle_items.*.item_variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'bundle_items.*.item_name' => ['required_with:bundle_items', 'string', 'max:180'],
+            'bundle_items.*.item_price' => ['nullable', 'numeric', 'min:0'],
+            'bundle_items.*.quantity' => ['required_with:bundle_items', 'integer', 'min:1'],
+            'bundle_items.*.notes' => ['nullable', 'string', 'max:180'],
             'is_preorder' => ['boolean'],
             'preorder_mode' => ['nullable', Rule::in(['always', 'when_out_of_stock'])],
             'preorder_estimate' => ['nullable', 'string', 'max:150'],
@@ -75,7 +89,10 @@ class AdminProductController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        $product = DB::transaction(function () use ($validated, $request) {
+        $bundleItemsInput = $validated['bundle_items'] ?? [];
+        unset($validated['bundle_items']);
+
+        $product = DB::transaction(function () use ($validated, $bundleItemsInput, $request) {
             $slug = ! empty($validated['slug']) ? Str::slug($validated['slug']) : Str::slug($validated['name']);
             if (Product::query()->where('slug', $slug)->exists()) {
                 $slug .= '-'.Str::lower(Str::random(4));
@@ -83,6 +100,10 @@ class AdminProductController extends Controller
             $validated['slug'] = $slug;
 
             $product = Product::query()->create($validated);
+
+            if ($product->is_bundle && ! empty($bundleItemsInput)) {
+                $this->syncBundleItems($product, $bundleItemsInput);
+            }
 
             if ((int) $product->stock > 0) {
                 InventoryTransaction::query()->create([
@@ -99,7 +120,9 @@ class AdminProductController extends Controller
             $imgPath = HeritageAssetGenerator::generateProductImage(
                 $product->slug,
                 $product->name,
-                $product->category?->name ?? 'Milad 2 Abad',
+                $product->is_bundle
+                    ? ($product->bundle_label ?: 'Paket Bundling')
+                    : ($product->category?->name ?? 'Milad 2 Abad'),
                 1
             );
 
@@ -110,7 +133,7 @@ class AdminProductController extends Controller
                 'sort_order' => 1,
             ]);
 
-            return $product->load(['category', 'images', 'variants']);
+            return $product->load(['category', 'images', 'variants', 'bundleItems.itemProduct']);
         });
 
         return response()->json([
@@ -134,6 +157,15 @@ class AdminProductController extends Controller
             'min_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'weight' => ['nullable', 'integer', 'min:0'],
             'is_featured' => ['boolean'],
+            'is_bundle' => ['boolean'],
+            'bundle_label' => ['nullable', 'string', 'max:60'],
+            'bundle_items' => ['nullable', 'array'],
+            'bundle_items.*.item_product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'bundle_items.*.item_variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'bundle_items.*.item_name' => ['required_with:bundle_items', 'string', 'max:180'],
+            'bundle_items.*.item_price' => ['nullable', 'numeric', 'min:0'],
+            'bundle_items.*.quantity' => ['required_with:bundle_items', 'integer', 'min:1'],
+            'bundle_items.*.notes' => ['nullable', 'string', 'max:180'],
             'is_preorder' => ['boolean'],
             'preorder_mode' => ['nullable', Rule::in(['always', 'when_out_of_stock'])],
             'preorder_estimate' => ['nullable', 'string', 'max:150'],
@@ -148,12 +180,24 @@ class AdminProductController extends Controller
             ]);
         }
 
-        $product->update($validated);
+        $hasBundleItems = array_key_exists('bundle_items', $validated);
+        $bundleItemsInput = $validated['bundle_items'] ?? [];
+        unset($validated['bundle_items']);
+
+        DB::transaction(function () use ($product, $validated, $hasBundleItems, $bundleItemsInput) {
+            $product->update($validated);
+
+            if (! $product->is_bundle) {
+                $product->bundleItems()->delete();
+            } elseif ($hasBundleItems) {
+                $this->syncBundleItems($product, $bundleItemsInput);
+            }
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Produk berhasil diperbarui.',
-            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
+            'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants', 'bundleItems.itemProduct'])),
         ]);
     }
 
@@ -380,15 +424,63 @@ class AdminProductController extends Controller
         }
     }
 
+    private function syncBundleItems(Product $product, array $items): void
+    {
+        $product->bundleItems()->delete();
+
+        foreach (array_values($items) as $idx => $raw) {
+            $itemProductId = ! empty($raw['item_product_id']) ? (int) $raw['item_product_id'] : null;
+            if ($itemProductId === $product->id) {
+                throw ValidationException::withMessages([
+                    'bundle_items' => ['Paket tidak dapat berisi dirinya sendiri.'],
+                ]);
+            }
+
+            $itemVariantId = ! empty($raw['item_variant_id']) ? (int) $raw['item_variant_id'] : null;
+            if ($itemVariantId && $itemProductId) {
+                $validVariant = ProductVariant::query()
+                    ->whereKey($itemVariantId)
+                    ->where('product_id', $itemProductId)
+                    ->exists();
+                if (! $validVariant) {
+                    $itemVariantId = null;
+                }
+            } else {
+                $itemVariantId = null;
+            }
+
+            ProductBundleItem::query()->create([
+                'bundle_product_id' => $product->id,
+                'item_product_id' => $itemProductId,
+                'item_variant_id' => $itemVariantId,
+                'item_name' => trim((string) $raw['item_name']),
+                'item_price' => isset($raw['item_price']) && $raw['item_price'] !== '' ? (float) $raw['item_price'] : null,
+                'quantity' => max(1, (int) ($raw['quantity'] ?? 1)),
+                'notes' => ! empty($raw['notes']) ? trim((string) $raw['notes']) : null,
+                'sort_order' => $idx + 1,
+            ]);
+        }
+    }
+
     private function formatAdminProduct(Product $p): array
     {
-        $p->loadMissing(['category', 'images', 'variants']);
+        $p->loadMissing(['category', 'images', 'variants', 'bundleItems.itemProduct']);
 
         return array_merge($p->toArray(), [
             'available_stock' => $p->available_stock,
             'preorder_remaining' => $p->preorder_remaining,
             'can_preorder' => $p->can_preorder,
             'primary_image_url' => $p->primary_image_url,
+            'bundle_items_total_value' => $p->is_bundle ? $p->bundle_items_total_value : 0.0,
+            'bundle_items' => $p->bundleItems->map(fn (ProductBundleItem $item) => [
+                'id' => $item->id,
+                'item_product_id' => $item->item_product_id,
+                'item_variant_id' => $item->item_variant_id,
+                'item_name' => $item->item_name,
+                'item_price' => $item->item_price !== null ? (float) $item->item_price : null,
+                'quantity' => (int) $item->quantity,
+                'notes' => $item->notes,
+            ])->values()->all(),
             'images' => $p->images->map(fn (ProductImage $img) => array_merge($img->toArray(), [
                 'url' => $img->image_url,
             ]))->values()->all(),

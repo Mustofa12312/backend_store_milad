@@ -37,7 +37,7 @@ class CategoryController extends Controller
 
         $query = $category->products()
             ->active()
-            ->with(['category', 'images', 'activeVariants']);
+            ->with(['category', 'images', 'activeVariants', 'bundleItems']);
 
         $query = match ($request->query('sort', 'latest')) {
             'price_asc' => $query->orderByRaw('COALESCE(NULLIF(discount_price, 0), price) ASC'),
