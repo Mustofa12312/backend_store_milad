@@ -55,7 +55,7 @@ class AdminCategoryController extends Controller
             ]);
         }
 
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         return response()->json([
             'success' => true,
@@ -81,7 +81,7 @@ class AdminCategoryController extends Controller
         }
 
         $category->update($validated);
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         $fresh = $category->fresh();
 
@@ -102,7 +102,7 @@ class AdminCategoryController extends Controller
 
         $path = $request->file('image')->store('categories', 'public');
         $category->update(['image' => $path]);
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         $fresh = $category->fresh();
 
@@ -124,7 +124,7 @@ class AdminCategoryController extends Controller
         }
 
         $category->delete();
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         return response()->json([
             'success' => true,

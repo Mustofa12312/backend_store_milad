@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminCouponController extends Controller
 {
@@ -33,6 +35,8 @@ class AdminCouponController extends Controller
             'expires_at' => ['required', 'date', 'after:starts_at'],
             'is_active' => ['boolean'],
         ]);
+
+        $this->assertConsistent($validated);
 
         $validated['code'] = strtoupper(trim($validated['code']));
         $coupon = Coupon::query()->create($validated);
@@ -61,6 +65,12 @@ class AdminCouponController extends Controller
             'is_active' => ['boolean'],
         ]);
 
+        $this->assertConsistent(array_merge(
+            ['discount_type' => $coupon->discount_type->value],
+            $coupon->only(['discount_value', 'starts_at', 'expires_at']),
+            $validated
+        ));
+
         if (! empty($validated['code'])) {
             $validated['code'] = strtoupper(trim($validated['code']));
         }
@@ -72,6 +82,25 @@ class AdminCouponController extends Controller
             'message' => 'Voucher berhasil diperbarui.',
             'data' => $coupon->fresh(),
         ]);
+    }
+
+    private function assertConsistent(array $data): void
+    {
+        if ($data['discount_type'] === DiscountType::PERCENTAGE->value && (float) $data['discount_value'] > 100) {
+            throw ValidationException::withMessages([
+                'discount_value' => ['Diskon persentase tidak boleh lebih dari 100%.'],
+            ]);
+        }
+
+        if (
+            ! empty($data['starts_at'])
+            && ! empty($data['expires_at'])
+            && Carbon::parse($data['expires_at'])->lessThanOrEqualTo(Carbon::parse($data['starts_at']))
+        ) {
+            throw ValidationException::withMessages([
+                'expires_at' => ['Waktu berakhir voucher harus setelah waktu mulai.'],
+            ]);
+        }
     }
 
     public function destroy(int $id): JsonResponse

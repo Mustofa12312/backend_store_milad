@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Products\Pages;
 
 use App\Filament\Resources\Products\ProductResource;
+use App\Models\Product;
+use App\Services\InventoryService;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -13,7 +15,13 @@ class EditProduct extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->visible(fn (Product $record) => $record->isDeletable()),
         ];
+    }
+
+    protected function afterSave(): void
+    {
+        app(InventoryService::class)->syncProductStockFromVariants($this->record);
     }
 }

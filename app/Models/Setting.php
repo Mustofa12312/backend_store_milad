@@ -18,9 +18,12 @@ class Setting extends Model
 
     public static function getValue(string $key, mixed $default = null): mixed
     {
-        return Cache::remember("setting:{$key}", 300, function () use ($key, $default) {
-            return static::query()->where('key', $key)->value('value') ?? $default;
-        });
+        // Cache only the stored value, never the caller's default.
+        return Cache::remember(
+            "setting:{$key}",
+            300,
+            fn () => static::query()->where('key', $key)->value('value')
+        ) ?? $default;
     }
 
     public static function setValue(string $key, mixed $value, string $group = 'general'): void

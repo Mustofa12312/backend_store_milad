@@ -67,6 +67,12 @@ return [
 
     'timezone' => 'UTC',
 
+    // Public storefront address, used for sitemap links.
+    'frontend_url' => env('FRONTEND_URL') ?: env('APP_URL', 'http://localhost'),
+
+    // Initial Super Admin password for the seeder. Random when empty in production.
+    'seed_admin_password' => env('SEED_ADMIN_PASSWORD'),
+
     'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Jakarta'),
 
     /*

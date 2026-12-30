@@ -58,6 +58,13 @@ class PurchaseOrder extends Model
         ];
     }
 
+    /** Contents are frozen once approved, ordered or paid. */
+    public function isEditable(): bool
+    {
+        return in_array($this->status, [PurchaseOrderStatus::DRAFT, PurchaseOrderStatus::SUBMITTED], true)
+            && (float) $this->paid_amount <= 0;
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);

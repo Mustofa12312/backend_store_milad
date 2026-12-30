@@ -9,7 +9,10 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -72,18 +75,22 @@ class ReportExportService
     {
         $query = Order::query()->with(['items', 'payment']);
 
+        // Timestamps are stored in UTC, but report days follow the store's timezone.
+        $tz = config('app.display_timezone', 'Asia/Jakarta');
+        $localNow = now()->timezone($tz);
+
         if ($from) {
-            $query->whereDate('created_at', '>=', $from);
+            $query->where('created_at', '>=', Carbon::parse($from, $tz)->startOfDay()->utc());
         }
         if ($to) {
-            $query->whereDate('created_at', '<=', $to);
+            $query->where('created_at', '<=', Carbon::parse($to, $tz)->endOfDay()->utc());
         }
 
         if (! $from && ! $to) {
             $query->where('created_at', '>=', match ($period) {
-                'daily' => now()->startOfDay(),
-                'weekly' => now()->subDays(7)->startOfDay(),
-                default => now()->startOfMonth(),
+                'daily' => $localNow->copy()->startOfDay()->utc(),
+                'weekly' => $localNow->copy()->subDays(7)->startOfDay()->utc(),
+                default => $localNow->copy()->startOfMonth()->utc(),
             });
         }
 
@@ -93,7 +100,7 @@ class ReportExportService
     public function exportSalesPdf(string $period = 'monthly', ?string $from = null, ?string $to = null): Response
     {
         $orders = $this->getSalesData($period, $from, $to);
-        $paidOrders = $orders->where('payment_status', PaymentStatus::PAID);
+        $paidOrders = $orders->filter->countsAsRevenue();
 
         $pdf = Pdf::loadView('pdf.sales-report', [
             'orders' => $orders,
@@ -118,7 +125,7 @@ class ReportExportService
         $writer = new Writer;
         $writer->openToFile($tempFile);
 
-        $writer->addRow(Row::fromValues([
+        $writer->addRow($this->row([
             'No. Pesanan',
             'Tanggal (WIB)',
             'Pembeli',
@@ -133,7 +140,7 @@ class ReportExportService
         ]));
 
         foreach ($orders as $order) {
-            $writer->addRow(Row::fromValues([
+            $writer->addRow($this->row([
                 $order->order_number,
                 $order->created_at?->timezone($tz)->format('Y-m-d H:i') ?? '-',
                 $order->customer_name,
@@ -173,7 +180,7 @@ class ReportExportService
         $writer = new Writer;
         $writer->openToFile($tempFile);
 
-        $writer->addRow(Row::fromValues([
+        $writer->addRow($this->row([
             'SKU',
             'Nama Produk',
             'Kategori',
@@ -188,7 +195,7 @@ class ReportExportService
         ]));
 
         foreach ($products as $product) {
-            $writer->addRow(Row::fromValues([
+            $writer->addRow($this->row([
                 $product->sku,
                 $product->name,
                 $product->category?->name ?? '-',
@@ -252,7 +259,7 @@ class ReportExportService
         $writer = new Writer;
         $writer->openToFile($tempFile);
 
-        $writer->addRow(Row::fromValues([
+        $writer->addRow($this->row([
             'No. PO',
             'Tanggal PO',
             'Estimasi Tiba',
@@ -267,7 +274,7 @@ class ReportExportService
         ]));
 
         foreach ($purchaseOrders as $po) {
-            $writer->addRow(Row::fromValues([
+            $writer->addRow($this->row([
                 $po->po_number,
                 $po->order_date?->format('Y-m-d') ?? '-',
                 $po->expected_date?->format('Y-m-d') ?? '-',
@@ -285,5 +292,17 @@ class ReportExportService
         $writer->close();
 
         return response()->download($tempFile, 'laporan-purchase-order-panyeppen-'.now()->format('Ymd-His').'.xlsx')->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Force text cells for strings: OpenSpout turns values starting with "=" into live
+     * formulas, and names come from public checkout input.
+     */
+    private function row(array $values): Row
+    {
+        return new Row(array_map(
+            fn ($value) => is_string($value) && $value !== '' ? new StringCell($value, null) : Cell::fromValue($value),
+            $values
+        ));
     }
 }

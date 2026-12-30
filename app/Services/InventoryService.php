@@ -303,6 +303,39 @@ class InventoryService
         ])->save();
     }
 
+    /** Product stock is the sum of its variants whenever variants exist. */
+    public function syncProductStockFromVariants(Product $product): void
+    {
+        DB::transaction(function () use ($product) {
+            $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->variants()->exists()) {
+                $locked->stock = (int) $locked->variants()->sum('stock');
+                $locked->reserved_stock = (int) $locked->variants()->sum('reserved_stock');
+                $locked->save();
+            }
+        });
+    }
+
+    public function logInitialStock(Product $product, ?ProductVariant $variant, string $note, ?User $actor = null): void
+    {
+        $stock = (int) ($variant ?? $product)->stock;
+        if ($stock <= 0) {
+            return;
+        }
+
+        InventoryTransaction::query()->create([
+            'product_id' => $product->id,
+            'product_variant_id' => $variant?->id,
+            'type' => InventoryTransactionType::IN,
+            'quantity' => $stock,
+            'stock_before' => 0,
+            'stock_after' => $stock,
+            'note' => $note,
+            'created_by' => $actor?->id,
+        ]);
+    }
+
     /**
      * Manual inventory adjustment by admin.
      */
@@ -319,6 +352,12 @@ class InventoryService
             $lockedVariant = $variant
                 ? ProductVariant::query()->whereKey($variant->id)->lockForUpdate()->firstOrFail()
                 : null;
+
+            if (! $lockedVariant && $lockedProduct->variants()->exists()) {
+                throw ValidationException::withMessages([
+                    'product_variant_id' => ['Produk ini memiliki varian. Pilih varian yang stoknya ingin disesuaikan.'],
+                ]);
+            }
 
             $target = $lockedVariant ?? $lockedProduct;
             $before = (int) $target->stock;

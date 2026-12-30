@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Models\ProductVariant;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -69,7 +70,10 @@ class ProductForm
                         TextInput::make('stock')
                             ->label('Stok Fisik')
                             ->required()
-                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->disabledOn('edit')
+                            ->helperText('Setelah produk dibuat, ubah stok lewat aksi "Atur Stok". Jika ada varian, stok dihitung dari total varian.')
                             ->default(0),
                         TextInput::make('min_stock_threshold')
                             ->label('Batas Stok Minimum')
@@ -159,8 +163,10 @@ class ProductForm
                                     ->default(0),
                                 TextInput::make('stock')
                                     ->label('Stok Varian')
-                                    ->numeric()
+                                    ->integer()
+                                    ->minValue(0)
                                     ->default(0)
+                                    ->disabled(fn (?ProductVariant $record) => $record !== null)
                                     ->required(),
                                 Toggle::make('is_active')
                                     ->label('Aktif')

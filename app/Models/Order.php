@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\FulfillmentMethod;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,6 +57,20 @@ class Order extends Model
             'is_preorder' => 'boolean',
             'expires_at' => 'datetime',
         ];
+    }
+
+    /** Paid orders that were not cancelled afterwards. */
+    public function scopeRevenue(Builder $query): Builder
+    {
+        return $query
+            ->where('payment_status', PaymentStatus::PAID)
+            ->whereNotIn('order_status', [OrderStatus::CANCELLED, OrderStatus::EXPIRED]);
+    }
+
+    public function countsAsRevenue(): bool
+    {
+        return $this->payment_status === PaymentStatus::PAID
+            && ! in_array($this->order_status, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true);
     }
 
     public function coupon(): BelongsTo

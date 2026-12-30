@@ -58,7 +58,7 @@ class AdminPurchaseOrderController extends Controller
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'order_date' => ['nullable', 'date'],
             'expected_date' => ['nullable', 'date'],
-            'status' => ['nullable', Rule::enum(PurchaseOrderStatus::class)],
+            'status' => ['nullable', Rule::in([PurchaseOrderStatus::DRAFT->value, PurchaseOrderStatus::SUBMITTED->value])],
             'payment_scheme' => ['required', Rule::enum(PurchaseOrderPaymentScheme::class)],
             'dp_percentage' => ['nullable', 'numeric', 'min:1', 'max:100'],
             'discount_total' => ['nullable', 'numeric', 'min:0'],

@@ -3,7 +3,6 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Enums\PurchaseOrderPaymentStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Models\Order;
@@ -17,7 +16,7 @@ class StoreStatsOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $totalRevenue = (float) Order::query()
-            ->where('payment_status', PaymentStatus::PAID)
+            ->revenue()
             ->sum('grand_total');
 
         $totalOrders = Order::query()->count();

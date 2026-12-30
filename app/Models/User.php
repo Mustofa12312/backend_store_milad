@@ -59,6 +59,17 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === UserRole::SUPER_ADMIN;
     }
 
+    public function isLastActiveSuperAdmin(): bool
+    {
+        return $this->isSuperAdmin()
+            && $this->is_active
+            && ! static::query()
+                ->whereKeyNot($this->getKey())
+                ->where('role', UserRole::SUPER_ADMIN)
+                ->where('is_active', true)
+                ->exists();
+    }
+
     public function verifiedPayments(): HasMany
     {
         return $this->hasMany(Payment::class, 'verified_by');

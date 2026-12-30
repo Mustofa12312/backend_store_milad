@@ -32,6 +32,13 @@ class CouponForm
                 TextInput::make('discount_value')
                     ->label('Nilai Diskon')
                     ->numeric()
+                    ->minValue(1)
+                    ->maxValue(function (callable $get) {
+                        $type = $get('discount_type');
+                        $type = $type instanceof DiscountType ? $type : DiscountType::tryFrom((string) $type);
+
+                        return $type === DiscountType::PERCENTAGE ? 100 : null;
+                    })
                     ->required(),
                 TextInput::make('minimum_purchase')
                     ->label('Minimum Pembelian (Rp)')
@@ -50,10 +57,13 @@ class CouponForm
                     ->default(0)
                     ->disabled(),
                 DateTimePicker::make('starts_at')
-                    ->label('Mulai Berlaku')
+                    ->label('Mulai Berlaku (WIB)')
+                    ->timezone(config('app.display_timezone', 'Asia/Jakarta'))
                     ->required(),
                 DateTimePicker::make('expires_at')
-                    ->label('Berakhir Pada')
+                    ->label('Berakhir Pada (WIB)')
+                    ->timezone(config('app.display_timezone', 'Asia/Jakarta'))
+                    ->after('starts_at')
                     ->required(),
                 Toggle::make('is_active')
                     ->label('Aktif')

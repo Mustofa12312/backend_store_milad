@@ -156,7 +156,7 @@ class PurchaseOrderService
     ): PurchaseOrderPayment {
         $proofPath = null;
         if ($proof) {
-            $ext = strtolower($proof->getClientOriginalExtension() ?: $proof->guessExtension() ?: 'jpg');
+            $ext = strtolower($proof->guessExtension() ?: 'jpg');
             $proofPath = $proof->storeAs(
                 "po-payment-proofs/{$po->po_number}",
                 Str::uuid()->toString().'.'.$ext,

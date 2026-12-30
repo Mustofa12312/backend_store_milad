@@ -1,5 +1,13 @@
 <x-filament-panels::page>
     <form wire:submit="save" class="space-y-6">
+        @if ($errors->any())
+            <div class="rounded-lg border border-danger-600 p-4 text-sm text-danger-600">
+                @foreach ($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
+
         <x-filament::section heading="Identitas & Kontak Toko">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>

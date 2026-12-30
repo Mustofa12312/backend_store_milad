@@ -6,13 +6,12 @@ use App\Enums\InventoryTransactionType;
 use App\Enums\PurchaseOrderPaymentScheme;
 use App\Enums\PurchaseOrderStatus;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Services\InventoryService;
 use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -86,7 +85,14 @@ class ProductsTable
                 Action::make('adjust_stock')
                     ->label('Atur Stok')
                     ->color('warning')
-                    ->form([
+                    ->form(fn (Product $record) => [
+                        Select::make('product_variant_id')
+                            ->label('Varian')
+                            ->options(fn () => $record->variants->mapWithKeys(
+                                fn (ProductVariant $v) => [$v->id => "{$v->variant_name}: {$v->variant_value} (stok: {$v->stock})"]
+                            ))
+                            ->visible(fn () => $record->variants->isNotEmpty())
+                            ->required(),
                         Select::make('type')
                             ->label('Tipe Perubahan')
                             ->options([
@@ -108,7 +114,9 @@ class ProductsTable
                     ->action(function (Product $record, array $data): void {
                         app(InventoryService::class)->adjustStock(
                             $record,
-                            null,
+                            ! empty($data['product_variant_id'])
+                                ? $record->variants()->findOrFail($data['product_variant_id'])
+                                : null,
                             InventoryTransactionType::from($data['type']),
                             (int) $data['quantity'],
                             $data['note'],
@@ -166,11 +174,6 @@ class ProductsTable
                             ->send();
                     }),
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }

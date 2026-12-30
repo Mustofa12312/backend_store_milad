@@ -3,10 +3,26 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use App\Models\CouponUsage;
+use App\Models\Order;
 use Illuminate\Validation\ValidationException;
 
 class CouponService
 {
+    /** Give the voucher quota back when an order is cancelled or expires. */
+    public function releaseForOrder(Order $order): void
+    {
+        $usage = CouponUsage::query()->where('order_id', $order->id)->lockForUpdate()->first();
+        if (! $usage) {
+            return;
+        }
+
+        $coupon = Coupon::query()->whereKey($usage->coupon_id)->lockForUpdate()->first();
+        $coupon?->update(['used_count' => max(0, (int) $coupon->used_count - 1)]);
+
+        $usage->delete();
+    }
+
     public function validateForSubtotal(string $code, float $subtotal, bool $lockForUpdate = false): Coupon
     {
         $normalizedCode = strtoupper(trim($code));

@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminUserController extends Controller
 {
@@ -66,6 +67,15 @@ class AdminUserController extends Controller
             'password' => ['nullable', 'string', 'min:8'],
             'is_active' => ['boolean'],
         ]);
+
+        $losesSuperAdmin = (array_key_exists('is_active', $validated) && ! $validated['is_active'])
+            || (isset($validated['role']) && $validated['role'] !== UserRole::SUPER_ADMIN->value);
+
+        if ($losesSuperAdmin && $user->isLastActiveSuperAdmin()) {
+            throw ValidationException::withMessages([
+                'role' => ['Super Admin aktif terakhir tidak dapat dinonaktifkan atau diubah perannya.'],
+            ]);
+        }
 
         if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);

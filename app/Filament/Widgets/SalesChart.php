@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\PaymentStatus;
 use App\Models\Order;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Carbon;
@@ -26,7 +25,7 @@ class SalesChart extends ChartWidget
             $endUtc = $date->copy()->endOfDay()->utc();
 
             $revenues[] = (float) Order::query()
-                ->where('payment_status', PaymentStatus::PAID)
+                ->revenue()
                 ->whereBetween('created_at', [$startUtc, $endUtc])
                 ->sum('grand_total');
         }

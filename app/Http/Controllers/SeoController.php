@@ -10,7 +10,7 @@ class SeoController extends Controller
 {
     public function sitemap(): Response
     {
-        $frontendUrl = rtrim((string) env('FRONTEND_URL', config('app.url')), '/');
+        $frontendUrl = rtrim((string) config('app.frontend_url'), '/');
         $products = Product::query()->active()->select(['slug', 'updated_at'])->get();
         $categories = Category::query()->active()->select(['slug', 'updated_at'])->get();
 

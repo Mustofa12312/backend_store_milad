@@ -12,6 +12,7 @@ use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -175,7 +176,7 @@ class PurchaseOrdersTable
                                     ->all()
                             )
                             ->schema([
-                                TextInput::make('purchase_order_item_id')->hidden(),
+                                Hidden::make('purchase_order_item_id'),
                                 TextInput::make('item_label')
                                     ->label('Produk')
                                     ->disabled()

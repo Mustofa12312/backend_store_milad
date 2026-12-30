@@ -75,7 +75,7 @@ class AdminSettingController extends Controller
             'promo_banner_label' => ['nullable', 'string', 'max:100'],
             'promo_banner_text' => ['nullable', 'string', 'max:255'],
             'qris_merchant_name' => ['nullable', 'string', 'max:180'],
-            'bank_accounts' => ['sometimes', 'required', 'string'],
+            'bank_accounts' => ['sometimes', 'required', 'json'],
             'po_default_dp_percentage' => ['sometimes', 'required', 'numeric', 'min:1', 'max:100'],
             'po_terms' => ['nullable', 'string', 'max:1000'],
         ]);

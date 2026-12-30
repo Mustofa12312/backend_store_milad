@@ -38,7 +38,12 @@ class PurchaseOrderForm
                             ->required(),
                         Select::make('status')
                             ->label('Status PO')
-                            ->options(PurchaseOrderStatus::options())
+                            ->options(fn (string $operation) => $operation === 'create'
+                                ? array_intersect_key(PurchaseOrderStatus::options(), array_flip([
+                                    PurchaseOrderStatus::DRAFT->value,
+                                    PurchaseOrderStatus::SUBMITTED->value,
+                                ]))
+                                : PurchaseOrderStatus::options())
                             ->default(PurchaseOrderStatus::DRAFT->value)
                             ->disabledOn('edit')
                             ->required(),

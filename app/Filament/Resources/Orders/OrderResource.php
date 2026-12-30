@@ -14,6 +14,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class OrderResource extends Resource
@@ -49,6 +50,12 @@ class OrderResource extends Resource
     }
 
     public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    /** Deleting would lose the payment history and leave stock reserved. Cancel orders instead. */
+    public static function canDelete(Model $record): bool
     {
         return false;
     }

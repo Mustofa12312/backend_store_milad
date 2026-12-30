@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\OrderStatus;
-use App\Enums\PaymentStatus;
 use App\Enums\PurchaseOrderPaymentStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
@@ -17,7 +16,7 @@ class AdminDashboardController extends Controller
     public function index(): JsonResponse
     {
         $totalRevenue = (float) Order::query()
-            ->where('payment_status', PaymentStatus::PAID)
+            ->revenue()
             ->sum('grand_total');
 
         $totalTransactions = Order::query()->count();

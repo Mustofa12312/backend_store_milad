@@ -9,10 +9,12 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Payment;
 use App\Models\PaymentLog;
+use App\Models\Setting;
 use App\Models\User;
 use App\Support\PhoneNormalizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -35,35 +37,31 @@ class PaymentService
             ]);
         }
 
-        if (in_array($order->order_status, [OrderStatus::CANCELLED, OrderStatus::EXPIRED, OrderStatus::COMPLETED], true)) {
-            throw ValidationException::withMessages([
-                'order' => ['Pesanan ini sudah tidak dapat menerima unggahan bukti pembayaran.'],
-            ]);
-        }
+        $this->assertAcceptsProof($order);
 
-        if ($order->payment_status === PaymentStatus::PAID) {
-            throw ValidationException::withMessages([
-                'order' => ['Pembayaran untuk pesanan ini sudah diverifikasi dan lunas.'],
-            ]);
-        }
-
-        if (
-            $order->order_status === OrderStatus::PENDING_PAYMENT
-            && $order->payment_status === PaymentStatus::UNPAID
-            && $order->expires_at
-            && $order->expires_at->isPast()
-        ) {
-            throw ValidationException::withMessages([
-                'order' => ['Batas waktu pembayaran untuk pesanan ini telah berakhir. Silakan buat pesanan baru.'],
-            ]);
-        }
-
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'jpg');
+        $extension = strtolower($file->guessExtension() ?: 'jpg');
         $randomFilename = Str::uuid()->toString().'.'.$extension;
         $storedPath = $file->storeAs("payment-proofs/{$order->order_number}", $randomFilename, 'local');
 
+        try {
+            return $this->storeProof($order, $storedPath, $file, $paymentMethod, $notes);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($storedPath);
+
+            throw $e;
+        }
+    }
+
+    private function storeProof(
+        Order $order,
+        string $storedPath,
+        UploadedFile $file,
+        ?string $paymentMethod,
+        ?string $notes
+    ): Payment {
         return DB::transaction(function () use ($order, $storedPath, $file, $paymentMethod, $notes) {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $this->assertAcceptsProof($lockedOrder);
             $payment = Payment::query()->where('order_id', $lockedOrder->id)->lockForUpdate()->first();
 
             if (! $payment) {
@@ -113,11 +111,38 @@ class PaymentService
         });
     }
 
+    private function assertAcceptsProof(Order $order): void
+    {
+        if (in_array($order->order_status, [OrderStatus::CANCELLED, OrderStatus::EXPIRED, OrderStatus::COMPLETED], true)) {
+            throw ValidationException::withMessages([
+                'order' => ['Pesanan ini sudah tidak dapat menerima unggahan bukti pembayaran.'],
+            ]);
+        }
+
+        if ($order->payment_status === PaymentStatus::PAID) {
+            throw ValidationException::withMessages([
+                'order' => ['Pembayaran untuk pesanan ini sudah diverifikasi dan lunas.'],
+            ]);
+        }
+
+        if (
+            $order->order_status === OrderStatus::PENDING_PAYMENT
+            && in_array($order->payment_status, [PaymentStatus::UNPAID, PaymentStatus::REJECTED], true)
+            && $order->expires_at
+            && $order->expires_at->isPast()
+        ) {
+            throw ValidationException::withMessages([
+                'order' => ['Batas waktu pembayaran untuk pesanan ini telah berakhir. Silakan buat pesanan baru.'],
+            ]);
+        }
+    }
+
     public function verify(Payment $payment, User $admin, ?string $notes = null): Payment
     {
         return DB::transaction(function () use ($payment, $admin, $notes) {
+            // Same lock order as uploads and status changes (order, then payment) to avoid deadlocks.
+            $lockedOrder = Order::query()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $lockedOrder = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->firstOrFail();
 
             if ($lockedPayment->status === PaymentStatus::PAID) {
                 throw ValidationException::withMessages([
@@ -169,14 +194,24 @@ class PaymentService
     public function reject(Payment $payment, User $admin, string $reason): Payment
     {
         return DB::transaction(function () use ($payment, $admin, $reason) {
+            // Same lock order as uploads and status changes (order, then payment) to avoid deadlocks.
+            $lockedOrder = Order::query()->whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
             $lockedPayment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
-            $lockedOrder = Order::query()->whereKey($lockedPayment->order_id)->lockForUpdate()->firstOrFail();
 
             if ($lockedPayment->status === PaymentStatus::PAID) {
                 throw ValidationException::withMessages([
                     'payment' => ['Pembayaran yang sudah lunas tidak dapat ditolak.'],
                 ]);
             }
+
+            if (in_array($lockedOrder->order_status, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true)) {
+                throw ValidationException::withMessages([
+                    'payment' => ['Pesanan telah dibatalkan atau kedaluwarsa sehingga pembayarannya tidak dapat ditolak.'],
+                ]);
+            }
+
+            // Give the buyer a full payment window to upload a new proof.
+            $newDeadline = now()->addHours(max(1, (int) Setting::getValue('payment_expiry_hours', 24)));
 
             $lockedPayment->update([
                 'status' => PaymentStatus::REJECTED,
@@ -188,6 +223,9 @@ class PaymentService
             $lockedOrder->update([
                 'payment_status' => PaymentStatus::REJECTED,
                 'order_status' => OrderStatus::PENDING_PAYMENT,
+                'expires_at' => $lockedOrder->expires_at?->greaterThan($newDeadline)
+                    ? $lockedOrder->expires_at
+                    : $newDeadline,
             ]);
 
             PaymentLog::query()->create([

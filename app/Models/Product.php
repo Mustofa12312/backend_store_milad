@@ -92,6 +92,14 @@ class Product extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** Products with order, PO or reservation history must be deactivated instead of deleted. */
+    public function isDeletable(): bool
+    {
+        return (int) $this->reserved_stock === 0
+            && ! $this->orderItems()->exists()
+            && ! PurchaseOrderItem::query()->where('product_id', $this->id)->exists();
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

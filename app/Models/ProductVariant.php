@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 class ProductVariant extends Model
 {
@@ -20,6 +21,17 @@ class ProductVariant extends Model
         'reserved_stock',
         'is_active',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (self $variant): void {
+            if ((int) $variant->reserved_stock > 0) {
+                throw ValidationException::withMessages([
+                    'variants' => ["Varian {$variant->variant_value} memiliki stok tereservasi sehingga tidak dapat dihapus."],
+                ]);
+            }
+        });
+    }
 
     protected function casts(): array
     {

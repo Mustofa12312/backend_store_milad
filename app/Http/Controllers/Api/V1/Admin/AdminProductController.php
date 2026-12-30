@@ -9,7 +9,6 @@ use App\Models\Product;
 use App\Models\ProductBundleItem;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
-use App\Models\PurchaseOrderItem;
 use App\Services\InventoryService;
 use App\Support\HeritageAssetGenerator;
 use Illuminate\Http\JsonResponse;
@@ -142,7 +141,7 @@ class AdminProductController extends Controller
             return $product->load(['category', 'images', 'variants', 'bundleItems.itemProduct']);
         });
 
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         return response()->json([
             'success' => true,
@@ -202,7 +201,7 @@ class AdminProductController extends Controller
             }
         });
 
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         return response()->json([
             'success' => true,
@@ -215,11 +214,7 @@ class AdminProductController extends Controller
     {
         $product = Product::query()->with('images')->findOrFail($id);
 
-        if (
-            $product->reserved_stock > 0
-            || $product->orderItems()->exists()
-            || PurchaseOrderItem::query()->where('product_id', $product->id)->exists()
-        ) {
+        if (! $product->isDeletable()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Produk yang memiliki riwayat pesanan, Purchase Order, atau stok tereservasi tidak dapat dihapus. Nonaktifkan produk saja.',
@@ -233,7 +228,7 @@ class AdminProductController extends Controller
             $product->delete();
         });
 
-        Cache::forget('public_categories');
+        Cache::forget('public_categories_v2');
 
         return response()->json([
             'success' => true,
@@ -320,7 +315,7 @@ class AdminProductController extends Controller
         ]);
     }
 
-    public function storeVariant(Request $request, int $id): JsonResponse
+    public function storeVariant(Request $request, int $id, InventoryService $inventoryService): JsonResponse
     {
         $product = Product::query()->findOrFail($id);
 
@@ -333,8 +328,8 @@ class AdminProductController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        DB::transaction(function () use ($product, $validated) {
-            ProductVariant::query()->create([
+        DB::transaction(function () use ($product, $validated, $inventoryService, $request) {
+            $variant = ProductVariant::query()->create([
                 'product_id' => $product->id,
                 'variant_name' => trim($validated['variant_name']),
                 'variant_value' => trim($validated['variant_value']),
@@ -345,7 +340,8 @@ class AdminProductController extends Controller
                 'is_active' => $validated['is_active'] ?? true,
             ]);
 
-            $this->syncProductStockFromVariants($product);
+            $inventoryService->logInitialStock($product, $variant, 'Stok awal saat penambahan varian', $request->user());
+            $inventoryService->syncProductStockFromVariants($product);
         });
 
         return response()->json([
@@ -355,7 +351,7 @@ class AdminProductController extends Controller
         ], 201);
     }
 
-    public function updateVariant(Request $request, int $id, int $variantId): JsonResponse
+    public function updateVariant(Request $request, int $id, int $variantId, InventoryService $inventoryService): JsonResponse
     {
         $product = Product::query()->findOrFail($id);
         $variant = ProductVariant::query()->where('product_id', $product->id)->findOrFail($variantId);
@@ -369,15 +365,25 @@ class AdminProductController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        if (array_key_exists('stock', $validated) && (int) $validated['stock'] < (int) $variant->reserved_stock) {
-            throw ValidationException::withMessages([
-                'stock' => ["Stok varian tidak boleh lebih kecil dari stok tereservasi ({$variant->reserved_stock})."],
-            ]);
-        }
+        $newStock = isset($validated['stock']) ? (int) $validated['stock'] : null;
+        unset($validated['stock']);
 
-        DB::transaction(function () use ($product, $variant, $validated) {
+        DB::transaction(function () use ($product, $variant, $validated, $newStock, $inventoryService, $request) {
             $variant->update($validated);
-            $this->syncProductStockFromVariants($product);
+
+            // Goes through the service so the change is locked, checked against reservations and logged.
+            if ($newStock !== null && $newStock !== (int) $variant->stock) {
+                $inventoryService->adjustStock(
+                    $product,
+                    $variant,
+                    InventoryTransactionType::ADJUSTMENT,
+                    $newStock,
+                    'Perubahan stok varian melalui form produk',
+                    $request->user()
+                );
+            }
+
+            $inventoryService->syncProductStockFromVariants($product);
         });
 
         return response()->json([
@@ -387,7 +393,7 @@ class AdminProductController extends Controller
         ]);
     }
 
-    public function deleteVariant(int $id, int $variantId): JsonResponse
+    public function deleteVariant(int $id, int $variantId, InventoryService $inventoryService): JsonResponse
     {
         $product = Product::query()->findOrFail($id);
         $variant = ProductVariant::query()->where('product_id', $product->id)->findOrFail($variantId);
@@ -399,9 +405,9 @@ class AdminProductController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($product, $variant) {
+        DB::transaction(function () use ($product, $variant, $inventoryService) {
             $variant->delete();
-            $this->syncProductStockFromVariants($product);
+            $inventoryService->syncProductStockFromVariants($product);
         });
 
         return response()->json([
@@ -409,15 +415,6 @@ class AdminProductController extends Controller
             'message' => 'Varian produk berhasil dihapus.',
             'data' => $this->formatAdminProduct($product->fresh(['category', 'images', 'variants'])),
         ]);
-    }
-
-    private function syncProductStockFromVariants(Product $product): void
-    {
-        if ($product->variants()->exists()) {
-            $product->stock = (int) $product->variants()->sum('stock');
-            $product->reserved_stock = (int) $product->variants()->sum('reserved_stock');
-            $product->save();
-        }
     }
 
     private function deleteUnusedStorageFile(?string $path, int $excludingImageId): void

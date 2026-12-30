@@ -15,6 +15,11 @@ class AdminReportController extends Controller
 {
     public function sales(Request $request, ReportExportService $exportService): Response|JsonResponse
     {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
         $period = (string) $request->query('period', 'monthly');
         $from = $request->query('from');
         $to = $request->query('to');
@@ -29,7 +34,7 @@ class AdminReportController extends Controller
         }
 
         $orders = $exportService->getSalesData($period, $from, $to);
-        $paidOrders = $orders->where('payment_status', PaymentStatus::PAID);
+        $paidOrders = $orders->filter->countsAsRevenue();
 
         return response()->json([
             'success' => true,
@@ -79,6 +84,11 @@ class AdminReportController extends Controller
 
     public function purchaseOrders(Request $request, ReportExportService $exportService): Response|JsonResponse
     {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
         $from = $request->query('from');
         $to = $request->query('to');
         $format = $request->query('format', 'json');

@@ -40,7 +40,7 @@ class Reports extends Page
     {
         $exportService = app(ReportExportService::class);
         $orders = $exportService->getSalesData($this->period, $this->fromDate, $this->toDate);
-        $paid = $orders->where('payment_status', PaymentStatus::PAID);
+        $paid = $orders->filter->countsAsRevenue();
 
         $purchaseOrders = $exportService->getPurchaseOrdersData($this->fromDate, $this->toDate);
         $activePos = $purchaseOrders->where('status', '!=', PurchaseOrderStatus::CANCELLED);

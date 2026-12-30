@@ -85,6 +85,16 @@ class StoreSettings extends Page
 
     public function save(): void
     {
+        $this->validate([
+            'store_name' => ['required', 'string', 'max:150'],
+            'store_whatsapp' => ['required', 'string', 'max:30'],
+            'store_email' => ['nullable', 'email', 'max:150'],
+            'shipping_flat_rate' => ['required', 'numeric', 'min:0'],
+            'payment_expiry_hours' => ['required', 'integer', 'min:1', 'max:168'],
+            'bank_accounts_json' => ['required', 'json'],
+            'po_default_dp_percentage' => ['required', 'numeric', 'min:1', 'max:100'],
+        ]);
+
         Setting::setValue('store_name', $this->store_name, 'general');
         Setting::setValue('store_tagline', $this->store_tagline, 'general');
         Setting::setValue('store_whatsapp', $this->store_whatsapp, 'general');

@@ -17,6 +17,7 @@ use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\PhoneNormalizer;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,27 @@ class OrderService
     ) {}
 
     public function createGuestOrder(array $data, ?string $idempotencyKey = null): Order
+    {
+        if ($idempotencyKey && strlen($idempotencyKey) > 100) {
+            $idempotencyKey = hash('sha256', $idempotencyKey);
+        }
+
+        try {
+            return $this->placeGuestOrder($data, $idempotencyKey);
+        } catch (UniqueConstraintViolationException $e) {
+            // A simultaneous request with the same key won the race: return its order.
+            $existing = $idempotencyKey
+                ? Order::query()
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->with(['items', 'payment', 'statusHistories'])
+                    ->first()
+                : null;
+
+            return $existing ?? throw $e;
+        }
+    }
+
+    private function placeGuestOrder(array $data, ?string $idempotencyKey): Order
     {
         if ($idempotencyKey) {
             $existing = Order::query()
@@ -155,7 +177,7 @@ class OrderService
 
             $fulfillment = FulfillmentMethod::from($data['fulfillment_method']);
             $shippingCost = $fulfillment === FulfillmentMethod::SHIPPING
-                ? (float) Setting::getValue('shipping_flat_rate', 25000)
+                ? (float) Setting::getValue('shipping_flat_rate', 0)
                 : 0.0;
 
             $grandTotal = max(0.0, round($subtotal - $discountTotal + $shippingCost, 2));
@@ -292,12 +314,26 @@ class OrderService
                 ]);
             }
 
+            if (
+                $lockedOrder->payment_status === PaymentStatus::PAID
+                && in_array($newStatus, [
+                    OrderStatus::PENDING_PAYMENT,
+                    OrderStatus::WAITING_VERIFICATION,
+                    OrderStatus::EXPIRED,
+                ], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => ['Pesanan yang sudah lunas tidak dapat dikembalikan ke status menunggu pembayaran atau kedaluwarsa.'],
+                ]);
+            }
+
             if (in_array($newStatus, [OrderStatus::CANCELLED, OrderStatus::EXPIRED], true)) {
                 $this->inventoryService->releaseForOrder(
                     $lockedOrder,
                     $actor,
                     $description ?: "Status pesanan diubah ke {$newStatus->label()}"
                 );
+                $this->couponService->releaseForOrder($lockedOrder);
 
                 if ($lockedOrder->payment_status !== PaymentStatus::PAID) {
                     $newPaymentStatus = $newStatus === OrderStatus::EXPIRED
@@ -335,25 +371,44 @@ class OrderService
     {
         $overdueIds = Order::query()
             ->where('order_status', OrderStatus::PENDING_PAYMENT)
-            ->where('payment_status', PaymentStatus::UNPAID)
+            ->whereIn('payment_status', [PaymentStatus::UNPAID, PaymentStatus::REJECTED])
             ->whereNotNull('expires_at')
             ->where('expires_at', '<', now())
             ->pluck('id');
 
         $count = 0;
         foreach ($overdueIds as $orderId) {
-            $order = Order::query()->find($orderId);
-            if ($order) {
-                $this->updateStatus(
-                    $order,
-                    OrderStatus::EXPIRED,
-                    'Batas waktu pembayaran telah berakhir. Stok reservasi dilepas otomatis.'
-                );
+            if ($this->expireIfStillOverdue($orderId)) {
                 $count++;
             }
         }
 
         return $count;
+    }
+
+    /** Re-checks under lock, because the buyer may have uploaded a proof in the meantime. */
+    private function expireIfStillOverdue(int $orderId): bool
+    {
+        return DB::transaction(function () use ($orderId) {
+            $order = Order::query()->whereKey($orderId)->lockForUpdate()->first();
+
+            if (
+                ! $order
+                || $order->order_status !== OrderStatus::PENDING_PAYMENT
+                || ! in_array($order->payment_status, [PaymentStatus::UNPAID, PaymentStatus::REJECTED], true)
+                || ! $order->expires_at?->isPast()
+            ) {
+                return false;
+            }
+
+            $this->updateStatus(
+                $order,
+                OrderStatus::EXPIRED,
+                'Batas waktu pembayaran telah berakhir. Stok reservasi dilepas otomatis.'
+            );
+
+            return true;
+        });
     }
 
     private function generateUniqueOrderNumber(): string

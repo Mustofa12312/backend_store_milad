@@ -7,20 +7,29 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        User::query()->updateOrCreate(
-            ['email' => 'superadmin@panyeppen.com'],
-            [
+        // Never overwrite an existing account or setting: this seeder also runs on production deploys.
+        if (! User::query()->where('email', 'superadmin@panyeppen.com')->exists()) {
+            $password = config('app.seed_admin_password')
+                ?: (app()->isProduction() ? Str::password(20) : 'Password123!');
+
+            User::query()->create([
                 'name' => 'Super Admin',
-                'password' => Hash::make('Password123!'),
+                'email' => 'superadmin@panyeppen.com',
+                'password' => Hash::make($password),
                 'role' => UserRole::SUPER_ADMIN,
                 'is_active' => true,
-            ]
-        );
+            ]);
+
+            if (app()->isProduction() && ! config('app.seed_admin_password')) {
+                $this->command?->warn("Password awal superadmin@panyeppen.com: {$password} (simpan lalu segera ganti)");
+            }
+        }
 
         $settings = [
             ['key' => 'store_name', 'value' => 'Panyeppen Heritage Store', 'group' => 'general'],
@@ -44,7 +53,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($settings as $setting) {
-            Setting::setValue($setting['key'], $setting['value'], $setting['group']);
+            Setting::query()->firstOrCreate(['key' => $setting['key']], $setting);
         }
     }
 }

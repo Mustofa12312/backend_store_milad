@@ -12,20 +12,23 @@ use Illuminate\Support\Facades\Cache;
 
 class CategoryController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $categories = Cache::remember('public_categories', 300, function () {
-            return Category::query()
+        // Cache plain arrays only: cache.serializable_classes=false blocks Eloquent objects on read.
+        $categories = Cache::remember('public_categories_v2', 300, function () use ($request) {
+            $rows = Category::query()
                 ->active()
                 ->withCount(['products' => fn ($q) => $q->active()])
                 ->orderBy('sort_order')
                 ->orderBy('name')
                 ->get();
+
+            return CategoryResource::collection($rows)->resolve($request);
         });
 
         return response()->json([
             'success' => true,
-            'data' => CategoryResource::collection($categories),
+            'data' => $categories,
         ]);
     }
 
