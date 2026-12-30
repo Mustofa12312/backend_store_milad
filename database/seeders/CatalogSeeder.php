@@ -434,30 +434,36 @@ class CatalogSeeder extends Seeder
             ],
         ];
 
+        $hasExistingOrders = \App\Models\Order::query()->exists();
+
         foreach ($productsData as $item) {
             $category = $categories[$item['category']];
+            $existingProduct = Product::query()->where('slug', $item['slug'])->first();
+
+            $productAttributes = [
+                'category_id' => $category->id,
+                'name' => $item['name'],
+                'sku' => $item['sku'],
+                'description' => $item['description'],
+                'price' => $item['price'],
+                'discount_price' => $item['discount_price'],
+                'stock' => $existingProduct && $hasExistingOrders ? $existingProduct->stock : $item['stock'],
+                'reserved_stock' => $existingProduct && $hasExistingOrders ? $existingProduct->reserved_stock : 0,
+                'min_stock_threshold' => $item['min_stock_threshold'] ?? 10,
+                'weight' => $item['weight'],
+                'sold_count' => $existingProduct && $hasExistingOrders ? $existingProduct->sold_count : $item['sold_count'],
+                'is_featured' => $item['is_featured'],
+                'is_preorder' => $item['is_preorder'] ?? false,
+                'preorder_mode' => $item['preorder_mode'] ?? 'always',
+                'preorder_estimate' => $item['preorder_estimate'] ?? null,
+                'preorder_quota' => $item['preorder_quota'] ?? null,
+                'preorder_count' => $existingProduct && $hasExistingOrders ? $existingProduct->preorder_count : 0,
+                'is_active' => $item['is_active'] ?? true,
+            ];
+
             $product = Product::query()->updateOrCreate(
                 ['slug' => $item['slug']],
-                [
-                    'category_id' => $category->id,
-                    'name' => $item['name'],
-                    'sku' => $item['sku'],
-                    'description' => $item['description'],
-                    'price' => $item['price'],
-                    'discount_price' => $item['discount_price'],
-                    'stock' => $item['stock'],
-                    'reserved_stock' => 0,
-                    'min_stock_threshold' => $item['min_stock_threshold'] ?? 10,
-                    'weight' => $item['weight'],
-                    'sold_count' => $item['sold_count'],
-                    'is_featured' => $item['is_featured'],
-                    'is_preorder' => $item['is_preorder'] ?? false,
-                    'preorder_mode' => $item['preorder_mode'] ?? 'always',
-                    'preorder_estimate' => $item['preorder_estimate'] ?? null,
-                    'preorder_quota' => $item['preorder_quota'] ?? null,
-                    'preorder_count' => 0,
-                    'is_active' => $item['is_active'] ?? true,
-                ]
+                $productAttributes
             );
 
             if (! empty($item['images'])) {
@@ -488,6 +494,7 @@ class CatalogSeeder extends Seeder
             }
 
             foreach ($item['variants'] as $variantData) {
+                $existingVariant = ProductVariant::query()->where('sku', $variantData['sku'])->first();
                 ProductVariant::query()->updateOrCreate(
                     ['sku' => $variantData['sku']],
                     [
@@ -495,8 +502,8 @@ class CatalogSeeder extends Seeder
                         'variant_name' => $variantData['variant_name'],
                         'variant_value' => $variantData['variant_value'],
                         'price_adjustment' => $variantData['price_adjustment'],
-                        'stock' => $variantData['stock'],
-                        'reserved_stock' => 0,
+                        'stock' => $existingVariant && $hasExistingOrders ? $existingVariant->stock : $variantData['stock'],
+                        'reserved_stock' => $existingVariant && $hasExistingOrders ? $existingVariant->reserved_stock : 0,
                         'is_active' => true,
                     ]
                 );
@@ -599,6 +606,10 @@ class CatalogSeeder extends Seeder
         ];
 
         foreach ($coupons as $couponData) {
+            $existingCoupon = Coupon::query()->where('code', $couponData['code'])->first();
+            if ($existingCoupon && $hasExistingOrders) {
+                $couponData['used_count'] = $existingCoupon->used_count;
+            }
             Coupon::query()->updateOrCreate(
                 ['code' => $couponData['code']],
                 $couponData
